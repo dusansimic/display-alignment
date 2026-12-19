@@ -1,0 +1,2073 @@
+{
+  "serial": 3,
+  "monitors": [
+    {
+      "connector": "eDP-1",
+      "vendor": "LEN",
+      "product": "0x41a0",
+      "serial": "0x00000000",
+      "modes": [
+        {
+          "id": "1920x1200@59.999",
+          "width": 1920,
+          "height": 1200,
+          "refresh": 59.99859619140625,
+          "preferred_scale": 1.0,
+          "supported_scales": [
+            1.0,
+            1.25,
+            1.3333333730697632,
+            1.5,
+            1.6666666269302368,
+            2.0,
+            2.5
+          ],
+          "is_current": true,
+          "is_preferred": true,
+          "properties": {
+            "is-current": true,
+            "is-preferred": true
+          }
+        },
+        {
+          "id": "1920x1200@59.999+vrr",
+          "width": 1920,
+          "height": 1200,
+          "refresh": 59.99859619140625,
+          "preferred_scale": 1.25,
+          "supported_scales": [
+            1.0,
+            1.25,
+            1.3333333730697632,
+            1.5,
+            1.6666666269302368,
+            2.0,
+            2.5
+          ],
+          "is_current": false,
+          "is_preferred": false,
+          "properties": {
+            "refresh-rate-mode": "variable"
+          }
+        },
+        {
+          "id": "1920x1080@59.999",
+          "width": 1920,
+          "height": 1080,
+          "refresh": 59.99859619140625,
+          "preferred_scale": 1.25,
+          "supported_scales": [
+            1.0,
+            1.25,
+            1.3333333730697632,
+            1.5,
+            1.6666666269302368,
+            2.0
+          ],
+          "is_current": false,
+          "is_preferred": false,
+          "properties": {}
+        },
+        {
+          "id": "1920x1080@59.999+vrr",
+          "width": 1920,
+          "height": 1080,
+          "refresh": 59.99859619140625,
+          "preferred_scale": 1.25,
+          "supported_scales": [
+            1.0,
+            1.25,
+            1.3333333730697632,
+            1.5,
+            1.6666666269302368,
+            2.0
+          ],
+          "is_current": false,
+          "is_preferred": false,
+          "properties": {
+            "refresh-rate-mode": "variable"
+          }
+        },
+        {
+          "id": "1680x1050@59.999",
+          "width": 1680,
+          "height": 1050,
+          "refresh": 59.99859619140625,
+          "preferred_scale": 1.0,
+          "supported_scales": [
+            1.0,
+            1.25,
+            1.5,
+            1.6666666269302368,
+            1.75,
+            2.0
+          ],
+          "is_current": false,
+          "is_preferred": false,
+          "properties": {}
+        },
+        {
+          "id": "1680x1050@59.999+vrr",
+          "width": 1680,
+          "height": 1050,
+          "refresh": 59.99859619140625,
+          "preferred_scale": 1.0,
+          "supported_scales": [
+            1.0,
+            1.25,
+            1.5,
+            1.6666666269302368,
+            1.75,
+            2.0
+          ],
+          "is_current": false,
+          "is_preferred": false,
+          "properties": {
+            "refresh-rate-mode": "variable"
+          }
+        },
+        {
+          "id": "1600x1200@59.999",
+          "width": 1600,
+          "height": 1200,
+          "refresh": 59.99859619140625,
+          "preferred_scale": 1.0,
+          "supported_scales": [
+            1.0,
+            1.25,
+            1.3333333730697632,
+            1.6666666269302368,
+            2.0
+          ],
+          "is_current": false,
+          "is_preferred": false,
+          "properties": {}
+        },
+        {
+          "id": "1600x1200@59.999+vrr",
+          "width": 1600,
+          "height": 1200,
+          "refresh": 59.99859619140625,
+          "preferred_scale": 1.0,
+          "supported_scales": [
+            1.0,
+            1.25,
+            1.3333333730697632,
+            1.6666666269302368,
+            2.0
+          ],
+          "is_current": false,
+          "is_preferred": false,
+          "properties": {
+            "refresh-rate-mode": "variable"
+          }
+        },
+        {
+          "id": "1440x900@59.999",
+          "width": 1440,
+          "height": 900,
+          "refresh": 59.99859619140625,
+          "preferred_scale": 1.0,
+          "supported_scales": [
+            1.0,
+            1.25,
+            1.3333333730697632,
+            1.5,
+            1.6666666269302368
+          ],
+          "is_current": false,
+          "is_preferred": false,
+          "properties": {}
+        },
+        {
+          "id": "1440x900@59.999+vrr",
+          "width": 1440,
+          "height": 900,
+          "refresh": 59.99859619140625,
+          "preferred_scale": 1.0,
+          "supported_scales": [
+            1.0,
+            1.25,
+            1.3333333730697632,
+            1.5,
+            1.6666666269302368
+          ],
+          "is_current": false,
+          "is_preferred": false,
+          "properties": {
+            "refresh-rate-mode": "variable"
+          }
+        },
+        {
+          "id": "1280x1024@59.999",
+          "width": 1280,
+          "height": 1024,
+          "refresh": 59.99859619140625,
+          "preferred_scale": 1.0,
+          "supported_scales": [
+            1.0,
+            1.3333333730697632
+          ],
+          "is_current": false,
+          "is_preferred": false,
+          "properties": {}
+        },
+        {
+          "id": "1280x1024@59.999+vrr",
+          "width": 1280,
+          "height": 1024,
+          "refresh": 59.99859619140625,
+          "preferred_scale": 1.0,
+          "supported_scales": [
+            1.0,
+            1.3333333730697632
+          ],
+          "is_current": false,
+          "is_preferred": false,
+          "properties": {
+            "refresh-rate-mode": "variable"
+          }
+        },
+        {
+          "id": "1280x800@59.999",
+          "width": 1280,
+          "height": 800,
+          "refresh": 59.99859619140625,
+          "preferred_scale": 1.0,
+          "supported_scales": [
+            1.0,
+            1.25,
+            1.3333333730697632,
+            1.6666666269302368
+          ],
+          "is_current": false,
+          "is_preferred": false,
+          "properties": {}
+        },
+        {
+          "id": "1280x800@59.999+vrr",
+          "width": 1280,
+          "height": 800,
+          "refresh": 59.99859619140625,
+          "preferred_scale": 1.0,
+          "supported_scales": [
+            1.0,
+            1.25,
+            1.3333333730697632,
+            1.6666666269302368
+          ],
+          "is_current": false,
+          "is_preferred": false,
+          "properties": {
+            "refresh-rate-mode": "variable"
+          }
+        },
+        {
+          "id": "1280x720@59.999",
+          "width": 1280,
+          "height": 720,
+          "refresh": 59.99859619140625,
+          "preferred_scale": 1.0,
+          "supported_scales": [
+            1.0,
+            1.25,
+            1.3333333730697632
+          ],
+          "is_current": false,
+          "is_preferred": false,
+          "properties": {}
+        },
+        {
+          "id": "1280x720@59.999+vrr",
+          "width": 1280,
+          "height": 720,
+          "refresh": 59.99859619140625,
+          "preferred_scale": 1.0,
+          "supported_scales": [
+            1.0,
+            1.25,
+            1.3333333730697632
+          ],
+          "is_current": false,
+          "is_preferred": false,
+          "properties": {
+            "refresh-rate-mode": "variable"
+          }
+        },
+        {
+          "id": "1024x768@59.999",
+          "width": 1024,
+          "height": 768,
+          "refresh": 59.99859619140625,
+          "preferred_scale": 1.0,
+          "supported_scales": [
+            1.0,
+            1.3333333730697632
+          ],
+          "is_current": false,
+          "is_preferred": false,
+          "properties": {}
+        },
+        {
+          "id": "1024x768@59.999+vrr",
+          "width": 1024,
+          "height": 768,
+          "refresh": 59.99859619140625,
+          "preferred_scale": 1.0,
+          "supported_scales": [
+            1.0,
+            1.3333333730697632
+          ],
+          "is_current": false,
+          "is_preferred": false,
+          "properties": {
+            "refresh-rate-mode": "variable"
+          }
+        },
+        {
+          "id": "800x600@59.999",
+          "width": 800,
+          "height": 600,
+          "refresh": 59.99859619140625,
+          "preferred_scale": 1.0,
+          "supported_scales": [
+            1.0
+          ],
+          "is_current": false,
+          "is_preferred": false,
+          "properties": {}
+        },
+        {
+          "id": "800x600@59.999+vrr",
+          "width": 800,
+          "height": 600,
+          "refresh": 59.99859619140625,
+          "preferred_scale": 1.0,
+          "supported_scales": [
+            1.0
+          ],
+          "is_current": false,
+          "is_preferred": false,
+          "properties": {
+            "refresh-rate-mode": "variable"
+          }
+        }
+      ],
+      "properties": {
+        "color-mode": 0,
+        "display-name": "Built-in display",
+        "is-builtin": true,
+        "is-for-lease": false,
+        "is-underscanning": false,
+        "min-refresh-rate": 40,
+        "rgb-range": 1,
+        "supported-color-modes": [
+          0,
+          2
+        ]
+      }
+    },
+    {
+      "connector": "DP-9",
+      "vendor": "LEN",
+      "product": "Q24h-10",
+      "serial": "SERIAL0001",
+      "modes": [
+        {
+          "id": "2560x1440@74.971",
+          "width": 2560,
+          "height": 1440,
+          "refresh": 74.9709243774414,
+          "preferred_scale": 1.0,
+          "supported_scales": [
+            1.0,
+            1.25,
+            1.3333333730697632,
+            1.6666666269302368,
+            2.0,
+            2.5,
+            2.6666667461395264
+          ],
+          "is_current": false,
+          "is_preferred": false,
+          "properties": {}
+        },
+        {
+          "id": "2560x1440@59.951",
+          "width": 2560,
+          "height": 1440,
+          "refresh": 59.9505500793457,
+          "preferred_scale": 1.0,
+          "supported_scales": [
+            1.0,
+            1.25,
+            1.3333333730697632,
+            1.6666666269302368,
+            2.0,
+            2.5,
+            2.6666667461395264
+          ],
+          "is_current": true,
+          "is_preferred": true,
+          "properties": {
+            "is-current": true,
+            "is-preferred": true
+          }
+        },
+        {
+          "id": "2048x1152@59.909",
+          "width": 2048,
+          "height": 1152,
+          "refresh": 59.90873336791992,
+          "preferred_scale": 1.0,
+          "supported_scales": [
+            1.0,
+            1.3333333730697632,
+            2.0
+          ],
+          "is_current": false,
+          "is_preferred": false,
+          "properties": {}
+        },
+        {
+          "id": "2048x1152@59.903",
+          "width": 2048,
+          "height": 1152,
+          "refresh": 59.90318298339844,
+          "preferred_scale": 1.0,
+          "supported_scales": [
+            1.0,
+            1.3333333730697632,
+            2.0
+          ],
+          "is_current": false,
+          "is_preferred": false,
+          "properties": {}
+        },
+        {
+          "id": "1920x1440@59.974",
+          "width": 1920,
+          "height": 1440,
+          "refresh": 59.97441864013672,
+          "preferred_scale": 1.0,
+          "supported_scales": [
+            1.0,
+            1.25,
+            1.3333333730697632,
+            1.5,
+            1.6666666269302368,
+            2.0,
+            2.5,
+            2.6666667461395264
+          ],
+          "is_current": false,
+          "is_preferred": false,
+          "properties": {}
+        },
+        {
+          "id": "1920x1440@59.968",
+          "width": 1920,
+          "height": 1440,
+          "refresh": 59.96799087524414,
+          "preferred_scale": 1.0,
+          "supported_scales": [
+            1.0,
+            1.25,
+            1.3333333730697632,
+            1.5,
+            1.6666666269302368,
+            2.0,
+            2.5,
+            2.6666667461395264
+          ],
+          "is_current": false,
+          "is_preferred": false,
+          "properties": {}
+        },
+        {
+          "id": "1920x1200@59.950",
+          "width": 1920,
+          "height": 1200,
+          "refresh": 59.950172424316406,
+          "preferred_scale": 1.0,
+          "supported_scales": [
+            1.0,
+            1.25,
+            1.3333333730697632,
+            1.5,
+            1.6666666269302368,
+            2.0,
+            2.5
+          ],
+          "is_current": false,
+          "is_preferred": false,
+          "properties": {}
+        },
+        {
+          "id": "1920x1200@59.885",
+          "width": 1920,
+          "height": 1200,
+          "refresh": 59.88460159301758,
+          "preferred_scale": 1.0,
+          "supported_scales": [
+            1.0,
+            1.25,
+            1.3333333730697632,
+            1.5,
+            1.6666666269302368,
+            2.0,
+            2.5
+          ],
+          "is_current": false,
+          "is_preferred": false,
+          "properties": {}
+        },
+        {
+          "id": "1920x1080@74.973",
+          "width": 1920,
+          "height": 1080,
+          "refresh": 74.97250366210938,
+          "preferred_scale": 1.0,
+          "supported_scales": [
+            1.0,
+            1.25,
+            1.3333333730697632,
+            1.5,
+            1.6666666269302368,
+            2.0
+          ],
+          "is_current": false,
+          "is_preferred": false,
+          "properties": {}
+        },
+        {
+          "id": "1920x1080@60.000",
+          "width": 1920,
+          "height": 1080,
+          "refresh": 60.0,
+          "preferred_scale": 1.0,
+          "supported_scales": [
+            1.0,
+            1.25,
+            1.3333333730697632,
+            1.5,
+            1.6666666269302368,
+            2.0
+          ],
+          "is_current": false,
+          "is_preferred": false,
+          "properties": {}
+        },
+        {
+          "id": "1920x1080@59.963",
+          "width": 1920,
+          "height": 1080,
+          "refresh": 59.96284484863281,
+          "preferred_scale": 1.0,
+          "supported_scales": [
+            1.0,
+            1.25,
+            1.3333333730697632,
+            1.5,
+            1.6666666269302368,
+            2.0
+          ],
+          "is_current": false,
+          "is_preferred": false,
+          "properties": {}
+        },
+        {
+          "id": "1920x1080@59.940",
+          "width": 1920,
+          "height": 1080,
+          "refresh": 59.94020080566406,
+          "preferred_scale": 1.0,
+          "supported_scales": [
+            1.0,
+            1.25,
+            1.3333333730697632,
+            1.5,
+            1.6666666269302368,
+            2.0
+          ],
+          "is_current": false,
+          "is_preferred": false,
+          "properties": {}
+        },
+        {
+          "id": "1920x1080@59.934",
+          "width": 1920,
+          "height": 1080,
+          "refresh": 59.93387985229492,
+          "preferred_scale": 1.0,
+          "supported_scales": [
+            1.0,
+            1.25,
+            1.3333333730697632,
+            1.5,
+            1.6666666269302368,
+            2.0
+          ],
+          "is_current": false,
+          "is_preferred": false,
+          "properties": {}
+        },
+        {
+          "id": "1920x1080@50.000",
+          "width": 1920,
+          "height": 1080,
+          "refresh": 50.0,
+          "preferred_scale": 1.0,
+          "supported_scales": [
+            1.0,
+            1.25,
+            1.3333333730697632,
+            1.5,
+            1.6666666269302368,
+            2.0
+          ],
+          "is_current": false,
+          "is_preferred": false,
+          "properties": {}
+        },
+        {
+          "id": "1680x1050@59.954",
+          "width": 1680,
+          "height": 1050,
+          "refresh": 59.95425033569336,
+          "preferred_scale": 1.0,
+          "supported_scales": [
+            1.0,
+            1.25,
+            1.5,
+            1.6666666269302368,
+            1.75,
+            2.0
+          ],
+          "is_current": false,
+          "is_preferred": false,
+          "properties": {}
+        },
+        {
+          "id": "1680x1050@59.883",
+          "width": 1680,
+          "height": 1050,
+          "refresh": 59.88325119018555,
+          "preferred_scale": 1.0,
+          "supported_scales": [
+            1.0,
+            1.25,
+            1.5,
+            1.6666666269302368,
+            1.75,
+            2.0
+          ],
+          "is_current": false,
+          "is_preferred": false,
+          "properties": {}
+        },
+        {
+          "id": "1600x1200@59.924",
+          "width": 1600,
+          "height": 1200,
+          "refresh": 59.92362976074219,
+          "preferred_scale": 1.0,
+          "supported_scales": [
+            1.0,
+            1.25,
+            1.3333333730697632,
+            1.6666666269302368,
+            2.0
+          ],
+          "is_current": false,
+          "is_preferred": false,
+          "properties": {}
+        },
+        {
+          "id": "1600x1200@59.869",
+          "width": 1600,
+          "height": 1200,
+          "refresh": 59.86910629272461,
+          "preferred_scale": 1.0,
+          "supported_scales": [
+            1.0,
+            1.25,
+            1.3333333730697632,
+            1.6666666269302368,
+            2.0
+          ],
+          "is_current": false,
+          "is_preferred": false,
+          "properties": {}
+        },
+        {
+          "id": "1600x900@59.946",
+          "width": 1600,
+          "height": 900,
+          "refresh": 59.946022033691406,
+          "preferred_scale": 1.0,
+          "supported_scales": [
+            1.0,
+            1.25,
+            1.3333333730697632,
+            1.6666666269302368,
+            2.0
+          ],
+          "is_current": false,
+          "is_preferred": false,
+          "properties": {}
+        },
+        {
+          "id": "1600x900@59.825",
+          "width": 1600,
+          "height": 900,
+          "refresh": 59.82476043701172,
+          "preferred_scale": 1.0,
+          "supported_scales": [
+            1.0,
+            1.25,
+            1.3333333730697632,
+            1.6666666269302368,
+            2.0
+          ],
+          "is_current": false,
+          "is_preferred": false,
+          "properties": {}
+        },
+        {
+          "id": "1440x1080@59.989",
+          "width": 1440,
+          "height": 1080,
+          "refresh": 59.98883819580078,
+          "preferred_scale": 1.0,
+          "supported_scales": [
+            1.0,
+            1.25,
+            1.3333333730697632,
+            1.5,
+            1.6666666269302368,
+            2.0
+          ],
+          "is_current": false,
+          "is_preferred": false,
+          "properties": {}
+        },
+        {
+          "id": "1440x1080@59.912",
+          "width": 1440,
+          "height": 1080,
+          "refresh": 59.9122428894043,
+          "preferred_scale": 1.0,
+          "supported_scales": [
+            1.0,
+            1.25,
+            1.3333333730697632,
+            1.5,
+            1.6666666269302368,
+            2.0
+          ],
+          "is_current": false,
+          "is_preferred": false,
+          "properties": {}
+        },
+        {
+          "id": "1440x900@59.901",
+          "width": 1440,
+          "height": 900,
+          "refresh": 59.901458740234375,
+          "preferred_scale": 1.0,
+          "supported_scales": [
+            1.0,
+            1.25,
+            1.3333333730697632,
+            1.5,
+            1.6666666269302368
+          ],
+          "is_current": false,
+          "is_preferred": false,
+          "properties": {}
+        },
+        {
+          "id": "1440x900@59.887",
+          "width": 1440,
+          "height": 900,
+          "refresh": 59.88744354248047,
+          "preferred_scale": 1.0,
+          "supported_scales": [
+            1.0,
+            1.25,
+            1.3333333730697632,
+            1.5,
+            1.6666666269302368
+          ],
+          "is_current": false,
+          "is_preferred": false,
+          "properties": {}
+        },
+        {
+          "id": "1400x1050@59.978",
+          "width": 1400,
+          "height": 1050,
+          "refresh": 59.97844314575195,
+          "preferred_scale": 1.0,
+          "supported_scales": [
+            1.0,
+            1.25,
+            1.6666666269302368,
+            1.75,
+            2.0
+          ],
+          "is_current": false,
+          "is_preferred": false,
+          "properties": {}
+        },
+        {
+          "id": "1400x1050@59.948",
+          "width": 1400,
+          "height": 1050,
+          "refresh": 59.94776916503906,
+          "preferred_scale": 1.0,
+          "supported_scales": [
+            1.0,
+            1.25,
+            1.6666666269302368,
+            1.75,
+            2.0
+          ],
+          "is_current": false,
+          "is_preferred": false,
+          "properties": {}
+        },
+        {
+          "id": "1368x768@59.882",
+          "width": 1368,
+          "height": 768,
+          "refresh": 59.882049560546875,
+          "preferred_scale": 1.0,
+          "supported_scales": [
+            1.0,
+            1.3333333730697632,
+            1.5
+          ],
+          "is_current": false,
+          "is_preferred": false,
+          "properties": {}
+        },
+        {
+          "id": "1368x768@59.853",
+          "width": 1368,
+          "height": 768,
+          "refresh": 59.85320281982422,
+          "preferred_scale": 1.0,
+          "supported_scales": [
+            1.0,
+            1.3333333730697632,
+            1.5
+          ],
+          "is_current": false,
+          "is_preferred": false,
+          "properties": {}
+        },
+        {
+          "id": "1366x768@59.790",
+          "width": 1366,
+          "height": 768,
+          "refresh": 59.7895393371582,
+          "preferred_scale": 1.0,
+          "supported_scales": [
+            1.0
+          ],
+          "is_current": false,
+          "is_preferred": false,
+          "properties": {}
+        },
+        {
+          "id": "1280x1024@75.025",
+          "width": 1280,
+          "height": 1024,
+          "refresh": 75.02467346191406,
+          "preferred_scale": 1.0,
+          "supported_scales": [
+            1.0,
+            1.3333333730697632
+          ],
+          "is_current": false,
+          "is_preferred": false,
+          "properties": {}
+        },
+        {
+          "id": "1280x1024@60.020",
+          "width": 1280,
+          "height": 1024,
+          "refresh": 60.01974105834961,
+          "preferred_scale": 1.0,
+          "supported_scales": [
+            1.0,
+            1.3333333730697632
+          ],
+          "is_current": false,
+          "is_preferred": false,
+          "properties": {}
+        },
+        {
+          "id": "1280x960@59.939",
+          "width": 1280,
+          "height": 960,
+          "refresh": 59.939048767089844,
+          "preferred_scale": 1.0,
+          "supported_scales": [
+            1.0,
+            1.25,
+            1.3333333730697632,
+            1.6666666269302368
+          ],
+          "is_current": false,
+          "is_preferred": false,
+          "properties": {}
+        },
+        {
+          "id": "1280x960@59.920",
+          "width": 1280,
+          "height": 960,
+          "refresh": 59.920433044433594,
+          "preferred_scale": 1.0,
+          "supported_scales": [
+            1.0,
+            1.25,
+            1.3333333730697632,
+            1.6666666269302368
+          ],
+          "is_current": false,
+          "is_preferred": false,
+          "properties": {}
+        },
+        {
+          "id": "1280x800@59.910",
+          "width": 1280,
+          "height": 800,
+          "refresh": 59.9095458984375,
+          "preferred_scale": 1.0,
+          "supported_scales": [
+            1.0,
+            1.25,
+            1.3333333730697632,
+            1.6666666269302368
+          ],
+          "is_current": false,
+          "is_preferred": false,
+          "properties": {}
+        },
+        {
+          "id": "1280x800@59.810",
+          "width": 1280,
+          "height": 800,
+          "refresh": 59.810325622558594,
+          "preferred_scale": 1.0,
+          "supported_scales": [
+            1.0,
+            1.25,
+            1.3333333730697632,
+            1.6666666269302368
+          ],
+          "is_current": false,
+          "is_preferred": false,
+          "properties": {}
+        },
+        {
+          "id": "1280x720@60.000",
+          "width": 1280,
+          "height": 720,
+          "refresh": 60.0,
+          "preferred_scale": 1.0,
+          "supported_scales": [
+            1.0,
+            1.25,
+            1.3333333730697632
+          ],
+          "is_current": false,
+          "is_preferred": false,
+          "properties": {}
+        },
+        {
+          "id": "1280x720@59.940",
+          "width": 1280,
+          "height": 720,
+          "refresh": 59.94020080566406,
+          "preferred_scale": 1.0,
+          "supported_scales": [
+            1.0,
+            1.25,
+            1.3333333730697632
+          ],
+          "is_current": false,
+          "is_preferred": false,
+          "properties": {}
+        },
+        {
+          "id": "1280x720@59.855",
+          "width": 1280,
+          "height": 720,
+          "refresh": 59.855125427246094,
+          "preferred_scale": 1.0,
+          "supported_scales": [
+            1.0,
+            1.25,
+            1.3333333730697632
+          ],
+          "is_current": false,
+          "is_preferred": false,
+          "properties": {}
+        },
+        {
+          "id": "1280x720@59.745",
+          "width": 1280,
+          "height": 720,
+          "refresh": 59.744712829589844,
+          "preferred_scale": 1.0,
+          "supported_scales": [
+            1.0,
+            1.25,
+            1.3333333730697632
+          ],
+          "is_current": false,
+          "is_preferred": false,
+          "properties": {}
+        },
+        {
+          "id": "1280x720@50.000",
+          "width": 1280,
+          "height": 720,
+          "refresh": 50.0,
+          "preferred_scale": 1.0,
+          "supported_scales": [
+            1.0,
+            1.25,
+            1.3333333730697632
+          ],
+          "is_current": false,
+          "is_preferred": false,
+          "properties": {}
+        },
+        {
+          "id": "1152x864@59.959",
+          "width": 1152,
+          "height": 864,
+          "refresh": 59.95863342285156,
+          "preferred_scale": 1.0,
+          "supported_scales": [
+            1.0,
+            1.3333333730697632,
+            1.5
+          ],
+          "is_current": false,
+          "is_preferred": false,
+          "properties": {}
+        },
+        {
+          "id": "1152x864@59.801",
+          "width": 1152,
+          "height": 864,
+          "refresh": 59.801021575927734,
+          "preferred_scale": 1.0,
+          "supported_scales": [
+            1.0,
+            1.3333333730697632,
+            1.5
+          ],
+          "is_current": false,
+          "is_preferred": false,
+          "properties": {}
+        },
+        {
+          "id": "1024x768@75.029",
+          "width": 1024,
+          "height": 768,
+          "refresh": 75.02857971191406,
+          "preferred_scale": 1.0,
+          "supported_scales": [
+            1.0,
+            1.3333333730697632
+          ],
+          "is_current": false,
+          "is_preferred": false,
+          "properties": {}
+        },
+        {
+          "id": "1024x768@70.069",
+          "width": 1024,
+          "height": 768,
+          "refresh": 70.0693588256836,
+          "preferred_scale": 1.0,
+          "supported_scales": [
+            1.0,
+            1.3333333730697632
+          ],
+          "is_current": false,
+          "is_preferred": false,
+          "properties": {}
+        },
+        {
+          "id": "1024x768@60.004",
+          "width": 1024,
+          "height": 768,
+          "refresh": 60.003841400146484,
+          "preferred_scale": 1.0,
+          "supported_scales": [
+            1.0,
+            1.3333333730697632
+          ],
+          "is_current": false,
+          "is_preferred": false,
+          "properties": {}
+        },
+        {
+          "id": "1024x768@59.920",
+          "width": 1024,
+          "height": 768,
+          "refresh": 59.92013168334961,
+          "preferred_scale": 1.0,
+          "supported_scales": [
+            1.0,
+            1.3333333730697632
+          ],
+          "is_current": false,
+          "is_preferred": false,
+          "properties": {}
+        },
+        {
+          "id": "1024x768@59.870",
+          "width": 1024,
+          "height": 768,
+          "refresh": 59.8699951171875,
+          "preferred_scale": 1.0,
+          "supported_scales": [
+            1.0,
+            1.3333333730697632
+          ],
+          "is_current": false,
+          "is_preferred": false,
+          "properties": {}
+        },
+        {
+          "id": "832x624@74.551",
+          "width": 832,
+          "height": 624,
+          "refresh": 74.55126953125,
+          "preferred_scale": 1.0,
+          "supported_scales": [
+            1.0
+          ],
+          "is_current": false,
+          "is_preferred": false,
+          "properties": {}
+        },
+        {
+          "id": "800x600@75.000",
+          "width": 800,
+          "height": 600,
+          "refresh": 75.0,
+          "preferred_scale": 1.0,
+          "supported_scales": [
+            1.0
+          ],
+          "is_current": false,
+          "is_preferred": false,
+          "properties": {}
+        },
+        {
+          "id": "800x600@72.188",
+          "width": 800,
+          "height": 600,
+          "refresh": 72.18756866455078,
+          "preferred_scale": 1.0,
+          "supported_scales": [
+            1.0
+          ],
+          "is_current": false,
+          "is_preferred": false,
+          "properties": {}
+        },
+        {
+          "id": "800x600@60.317",
+          "width": 800,
+          "height": 600,
+          "refresh": 60.3165397644043,
+          "preferred_scale": 1.0,
+          "supported_scales": [
+            1.0
+          ],
+          "is_current": false,
+          "is_preferred": false,
+          "properties": {}
+        },
+        {
+          "id": "800x600@59.861",
+          "width": 800,
+          "height": 600,
+          "refresh": 59.86140441894531,
+          "preferred_scale": 1.0,
+          "supported_scales": [
+            1.0
+          ],
+          "is_current": false,
+          "is_preferred": false,
+          "properties": {}
+        },
+        {
+          "id": "800x600@59.837",
+          "width": 800,
+          "height": 600,
+          "refresh": 59.83683776855469,
+          "preferred_scale": 1.0,
+          "supported_scales": [
+            1.0
+          ],
+          "is_current": false,
+          "is_preferred": false,
+          "properties": {}
+        },
+        {
+          "id": "800x600@56.250",
+          "width": 800,
+          "height": 600,
+          "refresh": 56.25,
+          "preferred_scale": 1.0,
+          "supported_scales": [
+            1.0
+          ],
+          "is_current": false,
+          "is_preferred": false,
+          "properties": {}
+        },
+        {
+          "id": "720x576@50.000",
+          "width": 720,
+          "height": 576,
+          "refresh": 50.0,
+          "preferred_scale": 1.0,
+          "supported_scales": [
+            1.0
+          ],
+          "is_current": false,
+          "is_preferred": false,
+          "properties": {}
+        }
+      ],
+      "properties": {
+        "color-mode": 0,
+        "display-name": "Lenovo Group Limited 24\"",
+        "is-builtin": false,
+        "is-for-lease": false,
+        "is-underscanning": false,
+        "min-refresh-rate": 48,
+        "rgb-range": 1,
+        "supported-color-modes": [
+          0,
+          2
+        ]
+      }
+    },
+    {
+      "connector": "DP-7",
+      "vendor": "ACI",
+      "product": "ASUS VS247",
+      "serial": "SERIAL0002",
+      "modes": [
+        {
+          "id": "1920x1080@60.000",
+          "width": 1920,
+          "height": 1080,
+          "refresh": 60.0,
+          "preferred_scale": 1.0,
+          "supported_scales": [
+            1.0,
+            1.25,
+            1.3333333730697632,
+            1.5,
+            1.6666666269302368,
+            2.0
+          ],
+          "is_current": true,
+          "is_preferred": true,
+          "properties": {
+            "is-current": true,
+            "is-preferred": true
+          }
+        },
+        {
+          "id": "1920x1080@59.940",
+          "width": 1920,
+          "height": 1080,
+          "refresh": 59.94020080566406,
+          "preferred_scale": 1.0,
+          "supported_scales": [
+            1.0,
+            1.25,
+            1.3333333730697632,
+            1.5,
+            1.6666666269302368,
+            2.0
+          ],
+          "is_current": false,
+          "is_preferred": false,
+          "properties": {}
+        },
+        {
+          "id": "1920x1080@59.934",
+          "width": 1920,
+          "height": 1080,
+          "refresh": 59.93387985229492,
+          "preferred_scale": 1.0,
+          "supported_scales": [
+            1.0,
+            1.25,
+            1.3333333730697632,
+            1.5,
+            1.6666666269302368,
+            2.0
+          ],
+          "is_current": false,
+          "is_preferred": false,
+          "properties": {}
+        },
+        {
+          "id": "1920x1080@50.000",
+          "width": 1920,
+          "height": 1080,
+          "refresh": 50.0,
+          "preferred_scale": 1.0,
+          "supported_scales": [
+            1.0,
+            1.25,
+            1.3333333730697632,
+            1.5,
+            1.6666666269302368,
+            2.0
+          ],
+          "is_current": false,
+          "is_preferred": false,
+          "properties": {}
+        },
+        {
+          "id": "1680x1050@59.954",
+          "width": 1680,
+          "height": 1050,
+          "refresh": 59.95425033569336,
+          "preferred_scale": 1.0,
+          "supported_scales": [
+            1.0,
+            1.25,
+            1.5,
+            1.6666666269302368,
+            1.75,
+            2.0
+          ],
+          "is_current": false,
+          "is_preferred": false,
+          "properties": {}
+        },
+        {
+          "id": "1680x1050@59.883",
+          "width": 1680,
+          "height": 1050,
+          "refresh": 59.88325119018555,
+          "preferred_scale": 1.0,
+          "supported_scales": [
+            1.0,
+            1.25,
+            1.5,
+            1.6666666269302368,
+            1.75,
+            2.0
+          ],
+          "is_current": false,
+          "is_preferred": false,
+          "properties": {}
+        },
+        {
+          "id": "1600x900@59.946",
+          "width": 1600,
+          "height": 900,
+          "refresh": 59.946022033691406,
+          "preferred_scale": 1.0,
+          "supported_scales": [
+            1.0,
+            1.25,
+            1.3333333730697632,
+            1.6666666269302368,
+            2.0
+          ],
+          "is_current": false,
+          "is_preferred": false,
+          "properties": {}
+        },
+        {
+          "id": "1600x900@59.825",
+          "width": 1600,
+          "height": 900,
+          "refresh": 59.82476043701172,
+          "preferred_scale": 1.0,
+          "supported_scales": [
+            1.0,
+            1.25,
+            1.3333333730697632,
+            1.6666666269302368,
+            2.0
+          ],
+          "is_current": false,
+          "is_preferred": false,
+          "properties": {}
+        },
+        {
+          "id": "1440x1080@59.989",
+          "width": 1440,
+          "height": 1080,
+          "refresh": 59.98883819580078,
+          "preferred_scale": 1.0,
+          "supported_scales": [
+            1.0,
+            1.25,
+            1.3333333730697632,
+            1.5,
+            1.6666666269302368,
+            2.0
+          ],
+          "is_current": false,
+          "is_preferred": false,
+          "properties": {}
+        },
+        {
+          "id": "1440x1080@59.912",
+          "width": 1440,
+          "height": 1080,
+          "refresh": 59.9122428894043,
+          "preferred_scale": 1.0,
+          "supported_scales": [
+            1.0,
+            1.25,
+            1.3333333730697632,
+            1.5,
+            1.6666666269302368,
+            2.0
+          ],
+          "is_current": false,
+          "is_preferred": false,
+          "properties": {}
+        },
+        {
+          "id": "1440x900@59.901",
+          "width": 1440,
+          "height": 900,
+          "refresh": 59.901458740234375,
+          "preferred_scale": 1.0,
+          "supported_scales": [
+            1.0,
+            1.25,
+            1.3333333730697632,
+            1.5,
+            1.6666666269302368
+          ],
+          "is_current": false,
+          "is_preferred": false,
+          "properties": {}
+        },
+        {
+          "id": "1440x900@59.887",
+          "width": 1440,
+          "height": 900,
+          "refresh": 59.88744354248047,
+          "preferred_scale": 1.0,
+          "supported_scales": [
+            1.0,
+            1.25,
+            1.3333333730697632,
+            1.5,
+            1.6666666269302368
+          ],
+          "is_current": false,
+          "is_preferred": false,
+          "properties": {}
+        },
+        {
+          "id": "1440x576@50.000",
+          "width": 1440,
+          "height": 576,
+          "refresh": 50.0,
+          "preferred_scale": 1.0,
+          "supported_scales": [
+            1.0,
+            1.3333333730697632,
+            1.5
+          ],
+          "is_current": false,
+          "is_preferred": false,
+          "properties": {}
+        },
+        {
+          "id": "1440x480@60.000",
+          "width": 1440,
+          "height": 480,
+          "refresh": 60.0,
+          "preferred_scale": 1.0,
+          "supported_scales": [
+            1.0,
+            1.25,
+            1.3333333730697632
+          ],
+          "is_current": false,
+          "is_preferred": false,
+          "properties": {}
+        },
+        {
+          "id": "1440x480@59.940",
+          "width": 1440,
+          "height": 480,
+          "refresh": 59.940059661865234,
+          "preferred_scale": 1.0,
+          "supported_scales": [
+            1.0,
+            1.25,
+            1.3333333730697632
+          ],
+          "is_current": false,
+          "is_preferred": false,
+          "properties": {}
+        },
+        {
+          "id": "1400x1050@59.978",
+          "width": 1400,
+          "height": 1050,
+          "refresh": 59.97844314575195,
+          "preferred_scale": 1.0,
+          "supported_scales": [
+            1.0,
+            1.25,
+            1.6666666269302368,
+            1.75,
+            2.0
+          ],
+          "is_current": false,
+          "is_preferred": false,
+          "properties": {}
+        },
+        {
+          "id": "1400x1050@59.948",
+          "width": 1400,
+          "height": 1050,
+          "refresh": 59.94776916503906,
+          "preferred_scale": 1.0,
+          "supported_scales": [
+            1.0,
+            1.25,
+            1.6666666269302368,
+            1.75,
+            2.0
+          ],
+          "is_current": false,
+          "is_preferred": false,
+          "properties": {}
+        },
+        {
+          "id": "1368x768@59.882",
+          "width": 1368,
+          "height": 768,
+          "refresh": 59.882049560546875,
+          "preferred_scale": 1.0,
+          "supported_scales": [
+            1.0,
+            1.3333333730697632,
+            1.5
+          ],
+          "is_current": false,
+          "is_preferred": false,
+          "properties": {}
+        },
+        {
+          "id": "1368x768@59.853",
+          "width": 1368,
+          "height": 768,
+          "refresh": 59.85320281982422,
+          "preferred_scale": 1.0,
+          "supported_scales": [
+            1.0,
+            1.3333333730697632,
+            1.5
+          ],
+          "is_current": false,
+          "is_preferred": false,
+          "properties": {}
+        },
+        {
+          "id": "1280x1024@75.025",
+          "width": 1280,
+          "height": 1024,
+          "refresh": 75.02467346191406,
+          "preferred_scale": 1.0,
+          "supported_scales": [
+            1.0,
+            1.3333333730697632
+          ],
+          "is_current": false,
+          "is_preferred": false,
+          "properties": {}
+        },
+        {
+          "id": "1280x1024@60.020",
+          "width": 1280,
+          "height": 1024,
+          "refresh": 60.01974105834961,
+          "preferred_scale": 1.0,
+          "supported_scales": [
+            1.0,
+            1.3333333730697632
+          ],
+          "is_current": false,
+          "is_preferred": false,
+          "properties": {}
+        },
+        {
+          "id": "1280x960@60.000",
+          "width": 1280,
+          "height": 960,
+          "refresh": 60.0,
+          "preferred_scale": 1.0,
+          "supported_scales": [
+            1.0,
+            1.25,
+            1.3333333730697632,
+            1.6666666269302368
+          ],
+          "is_current": false,
+          "is_preferred": false,
+          "properties": {}
+        },
+        {
+          "id": "1280x960@59.939",
+          "width": 1280,
+          "height": 960,
+          "refresh": 59.939048767089844,
+          "preferred_scale": 1.0,
+          "supported_scales": [
+            1.0,
+            1.25,
+            1.3333333730697632,
+            1.6666666269302368
+          ],
+          "is_current": false,
+          "is_preferred": false,
+          "properties": {}
+        },
+        {
+          "id": "1280x960@59.920",
+          "width": 1280,
+          "height": 960,
+          "refresh": 59.920433044433594,
+          "preferred_scale": 1.0,
+          "supported_scales": [
+            1.0,
+            1.25,
+            1.3333333730697632,
+            1.6666666269302368
+          ],
+          "is_current": false,
+          "is_preferred": false,
+          "properties": {}
+        },
+        {
+          "id": "1280x800@59.910",
+          "width": 1280,
+          "height": 800,
+          "refresh": 59.9095458984375,
+          "preferred_scale": 1.0,
+          "supported_scales": [
+            1.0,
+            1.25,
+            1.3333333730697632,
+            1.6666666269302368
+          ],
+          "is_current": false,
+          "is_preferred": false,
+          "properties": {}
+        },
+        {
+          "id": "1280x800@59.810",
+          "width": 1280,
+          "height": 800,
+          "refresh": 59.810325622558594,
+          "preferred_scale": 1.0,
+          "supported_scales": [
+            1.0,
+            1.25,
+            1.3333333730697632,
+            1.6666666269302368
+          ],
+          "is_current": false,
+          "is_preferred": false,
+          "properties": {}
+        },
+        {
+          "id": "1280x720@60.000",
+          "width": 1280,
+          "height": 720,
+          "refresh": 60.0,
+          "preferred_scale": 1.0,
+          "supported_scales": [
+            1.0,
+            1.25,
+            1.3333333730697632
+          ],
+          "is_current": false,
+          "is_preferred": false,
+          "properties": {}
+        },
+        {
+          "id": "1280x720@59.940",
+          "width": 1280,
+          "height": 720,
+          "refresh": 59.94020080566406,
+          "preferred_scale": 1.0,
+          "supported_scales": [
+            1.0,
+            1.25,
+            1.3333333730697632
+          ],
+          "is_current": false,
+          "is_preferred": false,
+          "properties": {}
+        },
+        {
+          "id": "1280x720@59.855",
+          "width": 1280,
+          "height": 720,
+          "refresh": 59.855125427246094,
+          "preferred_scale": 1.0,
+          "supported_scales": [
+            1.0,
+            1.25,
+            1.3333333730697632
+          ],
+          "is_current": false,
+          "is_preferred": false,
+          "properties": {}
+        },
+        {
+          "id": "1280x720@59.745",
+          "width": 1280,
+          "height": 720,
+          "refresh": 59.744712829589844,
+          "preferred_scale": 1.0,
+          "supported_scales": [
+            1.0,
+            1.25,
+            1.3333333730697632
+          ],
+          "is_current": false,
+          "is_preferred": false,
+          "properties": {}
+        },
+        {
+          "id": "1280x720@50.000",
+          "width": 1280,
+          "height": 720,
+          "refresh": 50.0,
+          "preferred_scale": 1.0,
+          "supported_scales": [
+            1.0,
+            1.25,
+            1.3333333730697632
+          ],
+          "is_current": false,
+          "is_preferred": false,
+          "properties": {}
+        },
+        {
+          "id": "1152x864@75.000",
+          "width": 1152,
+          "height": 864,
+          "refresh": 75.0,
+          "preferred_scale": 1.0,
+          "supported_scales": [
+            1.0,
+            1.3333333730697632,
+            1.5
+          ],
+          "is_current": false,
+          "is_preferred": false,
+          "properties": {}
+        },
+        {
+          "id": "1152x864@59.959",
+          "width": 1152,
+          "height": 864,
+          "refresh": 59.95863342285156,
+          "preferred_scale": 1.0,
+          "supported_scales": [
+            1.0,
+            1.3333333730697632,
+            1.5
+          ],
+          "is_current": false,
+          "is_preferred": false,
+          "properties": {}
+        },
+        {
+          "id": "1152x864@59.801",
+          "width": 1152,
+          "height": 864,
+          "refresh": 59.801021575927734,
+          "preferred_scale": 1.0,
+          "supported_scales": [
+            1.0,
+            1.3333333730697632,
+            1.5
+          ],
+          "is_current": false,
+          "is_preferred": false,
+          "properties": {}
+        },
+        {
+          "id": "1024x768@75.029",
+          "width": 1024,
+          "height": 768,
+          "refresh": 75.02857971191406,
+          "preferred_scale": 1.0,
+          "supported_scales": [
+            1.0,
+            1.3333333730697632
+          ],
+          "is_current": false,
+          "is_preferred": false,
+          "properties": {}
+        },
+        {
+          "id": "1024x768@70.069",
+          "width": 1024,
+          "height": 768,
+          "refresh": 70.0693588256836,
+          "preferred_scale": 1.0,
+          "supported_scales": [
+            1.0,
+            1.3333333730697632
+          ],
+          "is_current": false,
+          "is_preferred": false,
+          "properties": {}
+        },
+        {
+          "id": "1024x768@60.004",
+          "width": 1024,
+          "height": 768,
+          "refresh": 60.003841400146484,
+          "preferred_scale": 1.0,
+          "supported_scales": [
+            1.0,
+            1.3333333730697632
+          ],
+          "is_current": false,
+          "is_preferred": false,
+          "properties": {}
+        },
+        {
+          "id": "1024x768@59.920",
+          "width": 1024,
+          "height": 768,
+          "refresh": 59.92013168334961,
+          "preferred_scale": 1.0,
+          "supported_scales": [
+            1.0,
+            1.3333333730697632
+          ],
+          "is_current": false,
+          "is_preferred": false,
+          "properties": {}
+        },
+        {
+          "id": "1024x768@59.870",
+          "width": 1024,
+          "height": 768,
+          "refresh": 59.8699951171875,
+          "preferred_scale": 1.0,
+          "supported_scales": [
+            1.0,
+            1.3333333730697632
+          ],
+          "is_current": false,
+          "is_preferred": false,
+          "properties": {}
+        },
+        {
+          "id": "832x624@74.551",
+          "width": 832,
+          "height": 624,
+          "refresh": 74.55126953125,
+          "preferred_scale": 1.0,
+          "supported_scales": [
+            1.0
+          ],
+          "is_current": false,
+          "is_preferred": false,
+          "properties": {}
+        },
+        {
+          "id": "800x600@75.000",
+          "width": 800,
+          "height": 600,
+          "refresh": 75.0,
+          "preferred_scale": 1.0,
+          "supported_scales": [
+            1.0
+          ],
+          "is_current": false,
+          "is_preferred": false,
+          "properties": {}
+        },
+        {
+          "id": "800x600@72.188",
+          "width": 800,
+          "height": 600,
+          "refresh": 72.18756866455078,
+          "preferred_scale": 1.0,
+          "supported_scales": [
+            1.0
+          ],
+          "is_current": false,
+          "is_preferred": false,
+          "properties": {}
+        },
+        {
+          "id": "800x600@60.317",
+          "width": 800,
+          "height": 600,
+          "refresh": 60.3165397644043,
+          "preferred_scale": 1.0,
+          "supported_scales": [
+            1.0
+          ],
+          "is_current": false,
+          "is_preferred": false,
+          "properties": {}
+        },
+        {
+          "id": "800x600@59.861",
+          "width": 800,
+          "height": 600,
+          "refresh": 59.86140441894531,
+          "preferred_scale": 1.0,
+          "supported_scales": [
+            1.0
+          ],
+          "is_current": false,
+          "is_preferred": false,
+          "properties": {}
+        },
+        {
+          "id": "800x600@59.837",
+          "width": 800,
+          "height": 600,
+          "refresh": 59.83683776855469,
+          "preferred_scale": 1.0,
+          "supported_scales": [
+            1.0
+          ],
+          "is_current": false,
+          "is_preferred": false,
+          "properties": {}
+        },
+        {
+          "id": "800x600@56.250",
+          "width": 800,
+          "height": 600,
+          "refresh": 56.25,
+          "preferred_scale": 1.0,
+          "supported_scales": [
+            1.0
+          ],
+          "is_current": false,
+          "is_preferred": false,
+          "properties": {}
+        },
+        {
+          "id": "720x576@50.000",
+          "width": 720,
+          "height": 576,
+          "refresh": 50.0,
+          "preferred_scale": 1.0,
+          "supported_scales": [
+            1.0
+          ],
+          "is_current": false,
+          "is_preferred": false,
+          "properties": {}
+        }
+      ],
+      "properties": {
+        "color-mode": 0,
+        "display-name": "Ancor Communications Inc 23\"",
+        "is-builtin": false,
+        "is-for-lease": false,
+        "is-underscanning": false,
+        "min-refresh-rate": 50,
+        "rgb-range": 1,
+        "supported-color-modes": [
+          0,
+          2
+        ]
+      }
+    }
+  ],
+  "logical_monitors": [
+    {
+      "x": 4480,
+      "y": 707,
+      "scale": 1.0,
+      "transform": 0,
+      "primary": false,
+      "monitors": [
+        {
+          "connector": "eDP-1",
+          "vendor": "LEN",
+          "product": "0x41a0",
+          "serial": "0x00000000"
+        }
+      ],
+      "properties": {}
+    },
+    {
+      "x": 1920,
+      "y": 0,
+      "scale": 1.0,
+      "transform": 0,
+      "primary": true,
+      "monitors": [
+        {
+          "connector": "DP-9",
+          "vendor": "LEN",
+          "product": "Q24h-10",
+          "serial": "SERIAL0001"
+        }
+      ],
+      "properties": {}
+    },
+    {
+      "x": 0,
+      "y": 645,
+      "scale": 1.0,
+      "transform": 0,
+      "primary": false,
+      "monitors": [
+        {
+          "connector": "DP-7",
+          "vendor": "ACI",
+          "product": "ASUS VS247",
+          "serial": "SERIAL0002"
+        }
+      ],
+      "properties": {}
+    }
+  ],
+  "properties": {
+    "layout-mode": 1,
+    "supports-changing-layout-mode": true
+  },
+  "apply_monitors_config_allowed": true
+}
