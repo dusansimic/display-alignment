@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+#MISE description="Print Mutter DisplayConfig GetCurrentState of the CURRENT session bus (run on the real machine)"
+set -euo pipefail
+gdbus call --session --dest org.gnome.Mutter.DisplayConfig \
+  --object-path /org/gnome/Mutter/DisplayConfig \
+  --method org.gnome.Mutter.DisplayConfig.GetCurrentState

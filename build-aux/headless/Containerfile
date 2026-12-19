@@ -1,0 +1,21 @@
+# SPDX-License-Identifier: BSD-2-Clause
+# Headless Mutter test image for Display Alignment (level L2).
+# Rust comes from Fedora packages (rust, cargo, clippy, rustfmt): no network at runtime, matches the distro GTK.
+FROM registry.fedoraproject.org/fedora:44
+
+RUN dnf install -y --setopt=install_weak_deps=False \
+      mutter dbus-daemon dbus-tools glib2 mesa-dri-drivers \
+      gtk4 gtk4-devel gcc pkgconf-pkg-config git \
+      pipewire pipewire-utils wireplumber pipewire-gstreamer \
+      gstreamer1 gstreamer1-plugins-base gstreamer1-plugins-good gstreamer1-plugins-bad-free \
+      python3 python3-gobject python3-dbus \
+      rust cargo clippy rustfmt \
+    && dnf clean all
+
+COPY entrypoint.sh /usr/local/bin/da-entrypoint
+RUN chmod +x /usr/local/bin/da-entrypoint && ln -s /cargo-target/debug/da-spike /usr/local/bin/da-spike
+ENV DA_VIRTUAL_MONITORS="2560x1440 1920x1200" \
+    CARGO_HOME=/cargo-home \
+    CARGO_TARGET_DIR=/cargo-target
+WORKDIR /src
+ENTRYPOINT ["/usr/local/bin/da-entrypoint"]

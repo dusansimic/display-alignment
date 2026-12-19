@@ -1,0 +1,10 @@
+# Display Alignment — development environment (P0 spike stage)
+[tools]
+rust = { version = "stable", components = "rustfmt,clippy,rust-analyzer" }
+
+[env]
+APP_ID = "me.dusansimic.DisplayAlignment"
+# Per-worktree id, used to name containers and VMs so worktrees do not collide.
+DA_WORKTREE_ID = "{{ config_root | hash(len=8) }}"
+# Leave 2 of 12 host threads free.
+CARGO_BUILD_JOBS = "8"

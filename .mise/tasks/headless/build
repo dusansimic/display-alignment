@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+#MISE description="Build the headless Mutter test image (localhost/da-headless:f44)"
+set -euo pipefail
+cd "$MISE_PROJECT_ROOT"
+podman build -t localhost/da-headless:f44 -f build-aux/headless/Containerfile build-aux/headless

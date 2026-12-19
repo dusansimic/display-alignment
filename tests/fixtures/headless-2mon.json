@@ -1,0 +1,124 @@
+{
+  "serial": 2,
+  "monitors": [
+    {
+      "connector": "Meta-0",
+      "vendor": "MetaVendor",
+      "product": "MetaVirtualMonitor",
+      "serial": "0x00",
+      "modes": [
+        {
+          "id": "2560x1440@60.000",
+          "width": 2560,
+          "height": 1440,
+          "refresh": 60.0,
+          "preferred_scale": 1.0,
+          "supported_scales": [
+            1.0,
+            1.25,
+            1.3333333730697632,
+            1.6666666269302368,
+            2.0,
+            2.5,
+            2.6666667461395264
+          ],
+          "is_current": true,
+          "is_preferred": true,
+          "properties": {
+            "is-current": true,
+            "is-preferred": true
+          }
+        }
+      ],
+      "properties": {
+        "color-mode": 0,
+        "display-name": "MetaVendor",
+        "is-builtin": false,
+        "is-for-lease": false,
+        "rgb-range": 1,
+        "supported-color-modes": [
+          0
+        ]
+      }
+    },
+    {
+      "connector": "Meta-1",
+      "vendor": "MetaVendor",
+      "product": "MetaVirtualMonitor",
+      "serial": "0x01",
+      "modes": [
+        {
+          "id": "1920x1200@60.000",
+          "width": 1920,
+          "height": 1200,
+          "refresh": 60.0,
+          "preferred_scale": 1.0,
+          "supported_scales": [
+            1.0,
+            1.25,
+            1.3333333730697632,
+            1.5,
+            1.6666666269302368,
+            2.0,
+            2.5
+          ],
+          "is_current": true,
+          "is_preferred": true,
+          "properties": {
+            "is-current": true,
+            "is-preferred": true
+          }
+        }
+      ],
+      "properties": {
+        "color-mode": 0,
+        "display-name": "MetaVendor",
+        "is-builtin": false,
+        "is-for-lease": false,
+        "rgb-range": 1,
+        "supported-color-modes": [
+          0
+        ]
+      }
+    }
+  ],
+  "logical_monitors": [
+    {
+      "x": 0,
+      "y": 0,
+      "scale": 1.0,
+      "transform": 0,
+      "primary": true,
+      "monitors": [
+        {
+          "connector": "Meta-0",
+          "vendor": "MetaVendor",
+          "product": "MetaVirtualMonitor",
+          "serial": "0x00"
+        }
+      ],
+      "properties": {}
+    },
+    {
+      "x": 2560,
+      "y": 0,
+      "scale": 1.0,
+      "transform": 0,
+      "primary": false,
+      "monitors": [
+        {
+          "connector": "Meta-1",
+          "vendor": "MetaVendor",
+          "product": "MetaVirtualMonitor",
+          "serial": "0x01"
+        }
+      ],
+      "properties": {}
+    }
+  ],
+  "properties": {
+    "layout-mode": 1,
+    "supports-changing-layout-mode": true
+  },
+  "apply_monitors_config_allowed": true
+}

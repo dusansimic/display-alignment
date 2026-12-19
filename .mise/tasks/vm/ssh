@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+#MISE description="SSH into the VM as tester. Arguments become the remote command: mise run vm:ssh -- uname -a"
+set -euo pipefail
+# shellcheck source=/dev/null
+. "$MISE_PROJECT_ROOT/build-aux/vm/lib.sh"
+if [ $# -eq 1 ]; then
+  vm_ssh -- "$1"
+elif [ $# -gt 1 ]; then
+  cmd="$(printf '%q ' "$@")"
+  vm_ssh -- "$cmd"
+else
+  vm_ssh
+fi

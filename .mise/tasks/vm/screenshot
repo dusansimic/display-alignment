@@ -1,0 +1,21 @@
+#!/usr/bin/env bash
+#MISE description="PNG screenshot of every head. Usage: mise run vm:screenshot -- [out-prefix] (default .vm/shots/head); writes <prefix>-N.png"
+set -euo pipefail
+# shellcheck source=/dev/null
+. "$MISE_PROJECT_ROOT/build-aux/vm/lib.sh"
+prefix="${1:-$VM_DIR/shots/head}"
+heads="${DA_VM_HEADS:-3}"
+mkdir -p "$(dirname "$prefix")"
+for n in $(seq 0 $((heads - 1))); do
+  raw="$prefix-$n.raw"
+  out="$prefix-$n.png"
+  vm_virsh screenshot "$DOM" "$raw" --screen "$n" >/dev/null
+  if [ "$(head -c 4 "$raw" | tail -c 3)" = "PNG" ]; then
+    mv "$raw" "$out"
+  else
+    uv run --quiet --with pillow python -I -c \
+      'import sys; from PIL import Image; Image.open(sys.argv[1]).save(sys.argv[2])' "$raw" "$out"
+    rm -f "$raw"
+  fi
+  echo "$out"
+done

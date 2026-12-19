@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+#MISE description="Run a command in the headless container with session env. Usage: mise run headless:exec -- <cmd>"
+set -euo pipefail
+exec podman exec -i -w /src "da-headless-${DA_WORKTREE_ID:?}" bash -c '. /run/da-env; exec "$@"' bash "$@"

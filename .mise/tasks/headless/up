@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+#MISE description="Start the headless Mutter container (env DA_VIRTUAL_MONITORS)"
+set -euo pipefail
+name="da-headless-${DA_WORKTREE_ID:?}"
+if podman container exists "$name"; then
+  podman rm -f "$name" >/dev/null
+fi
+podman run -d --name "$name" --cpus 4 \
+  -v "$MISE_PROJECT_ROOT:/src:z" \
+  -v "da-cargo-target-$DA_WORKTREE_ID:/cargo-target" \
+  -v "da-cargo-home-$DA_WORKTREE_ID:/cargo-home" \
+  -e "DA_VIRTUAL_MONITORS=${DA_VIRTUAL_MONITORS:-2560x1440 1920x1200}" \
+  localhost/da-headless:f44 >/dev/null
+for _ in $(seq 1 60); do
+  if podman exec "$name" bash -c 'test -f /run/da-env && . /run/da-env && gdbus call --session --dest org.gnome.Mutter.DisplayConfig --object-path /org/gnome/Mutter/DisplayConfig --method org.gnome.Mutter.DisplayConfig.GetResources >/dev/null 2>&1'; then
+    echo "ready: $name"
+    exit 0
+  fi
+  sleep 1
+done
+echo "Mutter did not become ready. Logs:" >&2
+podman logs "$name" >&2
+exit 1
