@@ -1,6 +1,6 @@
 # Spike: L3 VM test environment (full GNOME Shell, 3 displays)
 
-> **Dropped on 2026-12-20.** The VM test path (L3) is no longer used, and its tooling (`.mise/tasks/vm/`, `build-aux/vm/`) was removed. Two fresh installs on the ThinkPad stopped during the package download. Full GNOME Shell tests are now manual: see `docs/manual-tests.md`. This file stays as the record of the P0 results.
+> **Dropped on 2026-12-20.** The VM test path (L3) is no longer used, and its tooling (`.mise/tasks/vm/`, `build-aux/vm/`) was removed. Two fresh installs on the ThinkPad stopped during the package download. This file stays as the record of the P0 results.
 
 Result: works. Fedora 45 Workstation, GNOME Shell 51.0, Mutter 51.0, 3 monitors, no viewer client, fully scriptable.
 

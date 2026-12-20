@@ -1,6 +1,6 @@
 # P0 spike report (headless Mutter, level L2)
 
-Status: steps a to e work in the headless container. The Shell "Keep changes?" test (L3, VM) worked once on radilica, see `docs/spike-vm.md`. The VM path is now dropped; see `docs/manual-tests.md`. The ThinkPad run (L4) is done, see "ThinkPad results". P0 is closed.
+Status: steps a to e work in the headless container. The Shell "Keep changes?" test (L3, VM) worked once on radilica, see `docs/spike-vm.md`. The VM path is now dropped. The ThinkPad run (L4) is done, see "ThinkPad results". P0 is closed.
 
 ## Versions
 

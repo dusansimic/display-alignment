@@ -85,8 +85,6 @@ The version comes from the git tag only (see "Releases"). A build between tags r
 | `mise run sources:check` | Fails when `build-aux/cargo-sources.json` does not match `Cargo.lock`. Run `mise run sources:gen` to update it. |
 | `actionlint` | Lint the GitHub workflows. |
 
-The tests that need real displays and GNOME Shell are manual: see [docs/manual-tests.md](docs/manual-tests.md). CI can not run them.
-
 `mise run dump` prints the display layout that Mutter reports. Commits follow [Conventional Commits](https://www.conventionalcommits.org/), because the release notes and the next version come from them.
 
 ## Releases

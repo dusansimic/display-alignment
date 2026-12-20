@@ -28,7 +28,7 @@ use crate::{
 };
 
 /// Debug builds only: `DA_START_ALIGNMENT=<target>,<reference>` (connector names) opens the
-/// overlays at start, without a click. It is for the headless tests (see docs/manual-tests.md).
+/// overlays at start, without a click. It is for the headless tests.
 fn debug_autostart() -> Option<(String, String)> {
     if config::PROFILE != "Devel" {
         return None;

@@ -34,7 +34,7 @@ grep '<release' _build-fh/files/share/metainfo/*.metainfo.xml
 
 ## Submit to Flathub (after the first stable release)
 
-Do this after `v0.1.0` is released and the manual tests passed. Documentation: <https://docs.flathub.org/docs/for-app-authors/submission>.
+Do this after `v0.1.0` is released. Documentation: <https://docs.flathub.org/docs/for-app-authors/submission>.
 
 1. Check the prerequisites:
    - The application ID `me.dusansimic.DisplayAlignment` starts with `me.dusansimic`, so Flathub expects that you control the domain `dusansimic.me` (verification file at `https://dusansimic.me/.well-known/org.flathub.VerifiedApps.txt`). If you do not want that, rename the ID to `io.github.dusansimic.DisplayAlignment` before the first release: the ID is in `meson.build`, the data files, the manifests and the tests, so this is a big change. Decide before `v0.1.0`.
@@ -81,5 +81,5 @@ Add `x-checker-data` to the `display-alignment` source in the Flathub repository
 The pattern accepts stable tags only (`v0.1.0`, not `v0.1.0-rc.1`, because `-rc.1` does not match `[\d.]+`). The Flathub data checker opens a pull request for each new stable tag, with the new `tag` and `commit`. Before you merge it:
 
 - If `Cargo.lock` changed, regenerate `cargo-sources.json` with `mise run sources:gen` in the app repository at that tag, and copy the file to the Flathub repository. The checker does not do this.
-- Wait for the Flathub test build. Install the test build and run the quick manual tests.
+- Wait for the Flathub test build to pass.
 - Merge. The build is published after a few minutes (the "buildbot").

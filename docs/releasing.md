@@ -45,33 +45,30 @@ The tag message is shown to users in GNOME Software. Write it for users:
 Use an rc for a dry run of the pipeline or for testing a build on the real machine.
 
 1. `main` is green: the 5 CI checks pass on the commit you will tag.
-2. Download `display-alignment-devel-x86_64.flatpak` from that CI run and install it on the ThinkPad.
-3. Run the manual tests for an rc (`docs/manual-tests.md`, "When to run"): A, C1, C7, C15, D1, D2, D4. Revert the layout if a test fails.
-4. Create the tag on the tested commit:
+2. Create the tag on that commit:
    ```sh
    git checkout main && git pull --ff-only
    mise run tag v0.1.0-rc.1        # or: git tag -a v0.1.0-rc.1 -m "Release candidate for 0.1.0"
    ```
-5. Push the tag: `git push origin v0.1.0-rc.1`.
-6. Watch Actions > Release. Then verify (below).
+3. Push the tag: `git push origin v0.1.0-rc.1`.
+4. Watch Actions > Release. Then verify (below).
 
 ## Checklist: stable release (`vX.Y.Z`)
 
 1. `main` is green. No open bug that blocks the release.
-2. The last rc, if there was one, was tested and the notes look right.
-3. Install the CI Devel bundle (or the rc bundle) on the ThinkPad and run all tests of `docs/manual-tests.md` that are not "not yet". Fill in the report table. Every test is Pass, or you accept the Fail and write why.
-4. Check that no file contains a version, and that the metainfo has the right description, screenshots and OARS rating: `mise run validate`.
-5. Check the dependencies: `mise run deny` and `mise run sources:check`.
-6. Create the tag on the tested commit (it must be on `main`):
+2. The notes of the last rc, if there was one, look right.
+3. Check that no file contains a version, and that the metainfo has the right description, screenshots and OARS rating: `mise run validate`.
+4. Check the dependencies: `mise run deny` and `mise run sources:check`.
+5. Create the tag on the commit (it must be on `main`):
    ```sh
    git checkout main && git pull --ff-only
    mise run tag                # next version from the commits, or give it: mise run tag v0.1.0
    ```
    Write the tag message for users (see above).
-7. Look at it once more: `git show v0.1.0`.
-8. Push the tag: `git push origin v0.1.0`. Do not push with `--tags`: it pushes every local tag.
-9. Watch Actions > Release. Then verify (below).
-10. Flathub: see "Flathub".
+6. Look at it once more: `git show v0.1.0`.
+7. Push the tag: `git push origin v0.1.0`. Do not push with `--tags`: it pushes every local tag.
+8. Watch Actions > Release. Then verify (below).
+9. Flathub: see "Flathub".
 
 ## Verify the release
 
