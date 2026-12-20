@@ -1,8 +1,0 @@
-#!/usr/bin/env bash
-#MISE description="Run a command over SSH inside tester's graphical session env. Usage: mise run vm:session-exec -- <cmd...>"
-set -euo pipefail
-# shellcheck source=/dev/null
-. "$MISE_PROJECT_ROOT/build-aux/vm/lib.sh"
-[ $# -gt 0 ] || { echo "usage: vm:session-exec -- <cmd...>" >&2; exit 2; }
-cmd="$(printf '%q ' "$@")"
-vm_ssh -- "uid=\$(id -u); export XDG_RUNTIME_DIR=/run/user/\$uid DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/\$uid/bus WAYLAND_DISPLAY=wayland-0 XDG_SESSION_TYPE=wayland; exec $cmd"

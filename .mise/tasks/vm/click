@@ -1,9 +1,0 @@
-#!/usr/bin/env bash
-#MISE description="Absolute pointer click on a head via QMP. Usage: mise run vm:click -- HEAD X Y (pixels in the head screenshot)"
-set -euo pipefail
-# shellcheck source=/dev/null
-. "$MISE_PROJECT_ROOT/build-aux/vm/lib.sh"
-[ $# -ge 3 ] || { echo "usage: vm:click -- HEAD X Y [button]" >&2; exit 2; }
-export DA_DOM="$DOM"
-"$MISE_PROJECT_ROOT/.mise/tasks/vm/session-exec" python3 - geometry < "$MISE_PROJECT_ROOT/build-aux/vm/displayconfig.py" \
-  | python3 -I "$MISE_PROJECT_ROOT/build-aux/vm/pointer.py" click "$@"
