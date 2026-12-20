@@ -17,7 +17,7 @@ use gtk::{gdk, glib, prelude::*};
 use display_alignment::{
     apply::displays_changed_text,
     dbus::{State, read_state},
-    guides::{self, TargetGuide},
+    guides::{self, ReferenceGuide, TargetGuide},
     layout::{Axis, Capture, relation},
     viewmodel::{DisplayEntry, displays_of, fill},
 };
@@ -98,7 +98,10 @@ struct Session {
     window: DaWindow,
     overlays: RefCell<Vec<DaOverlayWindow>>,
     watcher: RefCell<Option<glib::JoinHandle<()>>>,
+    reference_overlay: DaOverlayWindow,
     target_overlay: DaOverlayWindow,
+    /// True when the arrow keys move the target line, false for the reference line.
+    keys_to_target: Cell<bool>,
     target_layout: (i32, i32),
     reference_layout: (i32, i32),
     reference_name: String,
@@ -187,10 +190,9 @@ async fn open(
         &app,
         &r_monitor,
         &guides::reference_title(&r.entry.name),
-        &guides::reference_hint(),
-        View::Reference {
-            layout_size: (r.entry.rect.w, r.entry.rect.h),
-        },
+        &guides::reference_hint(side),
+        &guides::reference_description(&r.entry.name),
+        View::Reference(ReferenceGuide::new((r.entry.rect.w, r.entry.rect.h), side)),
         r.scale,
     );
     let target_overlay = DaOverlayWindow::new(
@@ -198,6 +200,7 @@ async fn open(
         &t_monitor,
         &guides::target_title(&t.entry.name),
         &guides::target_hint(side),
+        &guides::target_description(&t.entry.name),
         View::Target(TargetGuide::new(side)),
         t.scale,
     );
@@ -206,7 +209,9 @@ async fn open(
         window: window.clone(),
         overlays: RefCell::new(vec![reference_overlay.clone(), target_overlay.clone()]),
         watcher: RefCell::new(None),
+        reference_overlay: reference_overlay.clone(),
         target_overlay: target_overlay.clone(),
+        keys_to_target: Cell::new(true),
         target_layout: (t.entry.rect.w, t.entry.rect.h),
         reference_layout: (r.entry.rect.w, r.entry.rect.h),
         reference_name: r.entry.name.clone(),
@@ -238,9 +243,17 @@ async fn open(
                 }
                 OverlayEvent::Apply(line) if is_target => session.finish_captured(line),
                 OverlayEvent::Apply(_) => {}
-                // The keyboard focus can be on either window: the target gets all keys.
-                OverlayEvent::Step { dx, dy, shift } => session.target_overlay.step(dx, dy, shift),
+                // The compositor decides which window has the keyboard focus, so the keys do not
+                // depend on it: the arrow keys move the line of the active overlay (the target
+                // at first; Tab or the pointer change it), Enter applies the target line and
+                // Home resets the reference line, from either window.
+                OverlayEvent::Step { dx, dy, shift } => {
+                    session.active_overlay().step(dx, dy, shift)
+                }
                 OverlayEvent::Confirm => session.target_overlay.confirm(),
+                OverlayEvent::ResetReference => session.reference_overlay.reset_reference(),
+                OverlayEvent::SwitchDisplay => session.set_active(!session.keys_to_target.get()),
+                OverlayEvent::Interact => session.set_active(is_target),
             }
         });
     }
@@ -260,6 +273,7 @@ async fn open(
     // The reference opens first; the target opens last, so it has the keyboard focus.
     reference_overlay.show_on_monitor();
     target_overlay.show_on_monitor();
+    session.mark_active();
 
     // Safety: both windows must be on their display after the deadline.
     let weak = Rc::downgrade(&session);
@@ -295,6 +309,32 @@ fn find(state: &State, connector: &str) -> Result<Target, CancelReason> {
 }
 
 impl Session {
+    fn active_overlay(&self) -> &DaOverlayWindow {
+        if self.keys_to_target.get() {
+            &self.target_overlay
+        } else {
+            &self.reference_overlay
+        }
+    }
+
+    /// The arrow keys go to the target overlay (`true`) or to the reference overlay.
+    fn set_active(&self, target: bool) {
+        if self.keys_to_target.replace(target) == target {
+            return;
+        }
+        self.mark_active();
+        // Also ask for the keyboard focus, so a screen reader follows. The compositor may
+        // refuse; the keys work either way.
+        self.active_overlay().take_focus();
+    }
+
+    /// Show which overlay gets the arrow keys.
+    fn mark_active(&self) {
+        let target = self.keys_to_target.get();
+        self.target_overlay.set_active(target);
+        self.reference_overlay.set_active(!target);
+    }
+
     fn check_monitors(self: &Rc<Self>) {
         let overlays = self.overlays.borrow().clone();
         for overlay in overlays {
@@ -317,19 +357,21 @@ impl Session {
 
     fn finish_captured(self: &Rc<Self>, line: guides::Line) {
         let overlay = &self.target_overlay;
-        let (target_pos, reference_size) = match line.axis {
-            Axis::X => (
-                line_to_layout(line, overlay.local_size(), self.target_layout),
-                self.reference_layout.0,
-            ),
-            Axis::Y => (
-                line_to_layout(line, overlay.local_size(), self.target_layout),
-                self.reference_layout.1,
-            ),
-        };
+        let target_pos = line_to_layout(line, overlay.local_size(), self.target_layout);
+        // The reference line is at the center unless the user moved it.
+        let reference_pos = self
+            .reference_overlay
+            .reference_pos(line.axis)
+            .unwrap_or_else(|| {
+                let size = match line.axis {
+                    Axis::X => self.reference_layout.0,
+                    Axis::Y => self.reference_layout.1,
+                };
+                guides::reference_center(size)
+            });
         let capture = Capture {
             axis: line.axis,
-            reference_pos: guides::reference_center(reference_size),
+            reference_pos,
             target_pos,
         };
         self.finish(Outcome::Captured(Captured {
@@ -359,6 +401,7 @@ impl Session {
         CURRENT.take();
         self.window.set_sensitive(true);
         self.window.present();
+        self.window.restore_focus();
         on_done(outcome);
     }
 }

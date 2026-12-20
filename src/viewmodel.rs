@@ -294,6 +294,41 @@ impl WindowModel {
     }
 }
 
+/// What a display is in the selection.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Role {
+    /// The display that will move.
+    Target,
+    /// The display that stays.
+    Reference,
+}
+
+/// Text for screen readers about one display of the preview, for example
+/// `Display 2 of 3: DELL U2720Q, DP-1, 2560 × 1440, at 0, 0. Display to align.`
+pub fn display_description(d: &DisplayEntry, total: usize, role: Option<Role>) -> String {
+    let mut text = fill(
+        gettext(
+            "Display {number} of {total}: {name}, {connectors}, {width} × {height}, at {x}, {y}.",
+        ),
+        &[
+            ("number", &d.number.to_string()),
+            ("total", &total.to_string()),
+            ("name", &d.name),
+            ("connectors", &d.connectors.join(" + ")),
+            ("width", &d.rect.w.to_string()),
+            ("height", &d.rect.h.to_string()),
+            ("x", &d.rect.x.to_string()),
+            ("y", &d.rect.y.to_string()),
+        ],
+    );
+    match role {
+        Some(Role::Target) => text.push_str(&gettext(" Display to align.")),
+        Some(Role::Reference) => text.push_str(&gettext(" Reference display.")),
+        None => {}
+    }
+    text
+}
+
 /// Displays of a state, ordered left to right, then top to bottom, and numbered from 1.
 pub fn displays_of(state: &State) -> Result<Vec<DisplayEntry>, String> {
     let layout = Layout::from_state(state).map_err(|e| e.to_string())?;
@@ -339,6 +374,19 @@ mod tests {
         let mut m = WindowModel::new();
         m.apply(Ok(&fixture(name)));
         m
+    }
+
+    #[test]
+    fn display_description_names_role_and_position() {
+        let m = model("headless-3mon-scaled");
+        let d = &m.displays()[1];
+        let text = display_description(d, 3, Some(Role::Target));
+        assert!(text.starts_with("Display 2 of 3: "), "{text}");
+        assert!(text.contains(&d.name) && text.contains("Meta-1"), "{text}");
+        assert!(text.ends_with("Display to align."), "{text}");
+        assert!(display_description(d, 3, Some(Role::Reference)).ends_with("Reference display."));
+        assert!(display_description(d, 3, None).ends_with('.'));
+        assert!(!display_description(d, 3, None).contains("Reference"));
     }
 
     #[test]

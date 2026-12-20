@@ -28,6 +28,7 @@ BTN_LEFT = 272
 KEYSYMS = {
     "Up": 0xFF52, "Down": 0xFF54, "Left": 0xFF51, "Right": 0xFF53,
     "Return": 0xFF0D, "Escape": 0xFF1B, "Shift_L": 0xFFE1,
+    "Tab": 0xFF09, "Home": 0xFF50, "F5": 0xFFC2, "Control_L": 0xFFE3, "space": 0x20,
 }
 bus = Gio.bus_get_sync(Gio.BusType.SESSION, None)
 loop_ctx = GLib.MainContext.default()
@@ -99,8 +100,11 @@ def main():
             names = parts[1].split("+")
             for down, seq in ((True, names), (False, names[::-1])):
                 for name in seq:
+                    # A single character is its own keysym (for example `q`, `question`).
+                    keysym = KEYSYMS.get(name) or (
+                        ord(name) if len(name) == 1 else {"question": 0x3F, "slash": 0x2F}[name])
                     call(rd, rd_path, rd + ".Session", "NotifyKeyboardKeysym",
-                         (KEYSYMS[name], down), "(ub)")
+                         (keysym, down), "(ub)")
                     pump(0.03)
             print(f"injected key {parts[1]}", flush=True)
         elif op == "scroll":

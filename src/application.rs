@@ -2,8 +2,9 @@
 
 use std::ops::ControlFlow;
 
+use adw::prelude::*;
 use adw::subclass::prelude::*;
-use gtk::{gio, glib, prelude::*};
+use gtk::{gio, glib};
 
 use crate::{config, ui::DaWindow, version};
 
@@ -39,11 +40,21 @@ mod imp {
 
             let app = self.obj();
             app.set_accels_for_action("app.quit", &["<Control>q"]);
+            app.set_accels_for_action("window.close", &["<Control>w"]);
+            app.set_accels_for_action("win.shortcuts", &["<Control>question", "<Control>slash"]);
+            app.set_accels_for_action("win.refresh", &["F5", "<Control>r"]);
 
             let quit = gio::ActionEntry::builder("quit")
                 .activate(|app: &super::DaApplication, _, _| app.quit())
                 .build();
-            app.add_action_entries([quit]);
+            let about = gio::ActionEntry::builder("about")
+                .activate(|app: &super::DaApplication, _, _| {
+                    if let Some(window) = app.active_window() {
+                        crate::ui::about_dialog().present(Some(&window));
+                    }
+                })
+                .build();
+            app.add_action_entries([quit, about]);
         }
     }
 

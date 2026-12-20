@@ -11,18 +11,56 @@
   </developer>
   <description>
     <p>Display Alignment helps you line up the screens of a multi-monitor setup. Show a guide line on the reference display, move it across the gap to the other display, and click once to apply the position.</p>
+    <p>Two displays with different pixel density can only be exactly continuous at one height. You choose that height: it is the center of the reference display by default, and you can drag the reference line to the place that matters most to you.</p>
+    <p>Features:</p>
+    <ul>
+      <li>Layout preview of all connected displays, drawn to scale</li>
+      <li>Overlays with a guide line on the reference and the target display</li>
+      <li>Move the guide line with the pointer, the mouse wheel or the arrow keys</li>
+      <li>Choose the reference height by dragging the reference line</li>
+      <li>Works with the keyboard alone, and with high-contrast mode</li>
+      <li>Undo the last change, and GNOME's own "Keep changes?" confirmation</li>
+    </ul>
+    <p>The app needs the GNOME display service (Mutter) and a GNOME session.</p>
   </description>
   <launchable type="desktop-id">@APP_ID@.desktop</launchable>
   <translation type="gettext">@GETTEXT_PACKAGE@</translation>
   <url type="homepage">https://github.com/dusansimic/display-alignment</url>
   <url type="bugtracker">https://github.com/dusansimic/display-alignment/issues</url>
+  <url type="vcs-browser">https://github.com/dusansimic/display-alignment</url>
+  <keywords>
+    <keyword>display</keyword>
+    <keyword>monitor</keyword>
+    <keyword>screen</keyword>
+    <keyword>align</keyword>
+    <keyword>layout</keyword>
+    <keyword>position</keyword>
+  </keywords>
   <content_rating type="oars-1.1"/>
   <requires>
     <display_length compare="ge">360</display_length>
   </requires>
-  <supports>
+  <recommends>
     <control>pointing</control>
     <control>keyboard</control>
-  </supports>
+  </recommends>
+  <branding>
+    <color type="primary" scheme_preference="light">#99c1f1</color>
+    <color type="primary" scheme_preference="dark">#1c71d8</color>
+  </branding>
+  <screenshots>
+    <screenshot type="default">
+      <caption>The layout preview and the selection of the two displays</caption>
+      <image type="source" width="760" height="680">https://raw.githubusercontent.com/dusansimic/display-alignment/main/data/screenshots/main-window.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>The overlay of the display to align, with a guide line</caption>
+      <image type="source" width="1280" height="800">https://raw.githubusercontent.com/dusansimic/display-alignment/main/data/screenshots/target-overlay.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>The result of the alignment, with Undo</caption>
+      <image type="source" width="760" height="680">https://raw.githubusercontent.com/dusansimic/display-alignment/main/data/screenshots/applied.png</image>
+    </screenshot>
+  </screenshots>
   <!-- RELEASES -->
 </component>

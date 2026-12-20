@@ -9,7 +9,8 @@
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
-use gtk::{gdk, gio, glib, prelude::*, subclass::prelude::*};
+use adw::prelude::*;
+use gtk::{gdk, gio, glib, subclass::prelude::*};
 
 use display_alignment::{
     guides::{self, Line},
@@ -25,11 +26,18 @@ pub enum OverlayEvent {
     Apply(Line),
     /// Esc.
     Cancel,
-    /// An arrow key (`dx`, `dy` is its direction). Any overlay can have the keyboard focus, so
-    /// the session sends the step to the target overlay.
+    /// An arrow key (`dx`, `dy` is its direction). The keyboard focus can be on either window
+    /// (the compositor decides), so the session sends the step to the overlay that is active.
     Step { dx: i32, dy: i32, shift: bool },
     /// Enter. Also sent to the target overlay by the session.
     Confirm,
+    /// Home: the reference line goes back to the center.
+    ResetReference,
+    /// Tab: the arrow keys go to the other overlay.
+    SwitchDisplay,
+    /// The pointer worked with a line of this overlay (hover in a box, drag of the reference
+    /// line). The arrow keys follow it.
+    Interact,
     /// The window was closed by someone else (the compositor, the user).
     Closed,
 }
@@ -48,6 +56,8 @@ mod imp {
         pub title_label: TemplateChild<gtk::Label>,
         #[template_child]
         pub hint_label: TemplateChild<gtk::Label>,
+        #[template_child]
+        pub card: TemplateChild<gtk::Box>,
 
         pub on_event: RefCell<Option<Callback>>,
         /// True while the session closes the window, so it is not reported as `Closed`.
@@ -83,6 +93,8 @@ mod imp {
             let obj = self.obj();
 
             let key = gtk::EventControllerKey::new();
+            // Capture phase: Tab must not move the focus inside the window.
+            key.set_propagation_phase(gtk::PropagationPhase::Capture);
             key.connect_key_pressed(glib::clone!(
                 #[weak]
                 obj,
@@ -96,6 +108,21 @@ mod imp {
                 #[weak]
                 obj,
                 move |line| obj.emit(OverlayEvent::Apply(line))
+            ));
+
+            self.canvas.connect_interact(glib::clone!(
+                #[weak]
+                obj,
+                move || obj.emit(OverlayEvent::Interact)
+            ));
+
+            // High contrast: a stronger layer (see overlay.css). The canvas draws its own lines.
+            let style = adw::StyleManager::default();
+            obj.set_class_if(style.is_high_contrast());
+            style.connect_high_contrast_notify(glib::clone!(
+                #[weak]
+                obj,
+                move |style| obj.set_class_if(style.is_high_contrast())
             ));
         }
     }
@@ -127,6 +154,7 @@ impl DaOverlayWindow {
         monitor: &gdk::Monitor,
         title: &str,
         hint: &str,
+        description: &str,
         view: View,
         scale: f64,
     ) -> Self {
@@ -135,6 +163,10 @@ impl DaOverlayWindow {
         let imp = obj.imp();
         imp.title_label.set_label(title);
         imp.hint_label.set_label(hint);
+        // Screen readers: the window is named by its title; the canvas, which has the focus,
+        // says what the overlay is for and where its lines are.
+        obj.set_title(Some(title));
+        imp.canvas.set_accessible_text(title, description);
         imp.canvas.set_scale(scale);
         imp.canvas.set_view(view);
         imp.monitor.replace(Some(monitor.clone()));
@@ -153,12 +185,28 @@ impl DaOverlayWindow {
         }
     }
 
-    /// Open fullscreen on the wanted monitor.
+    fn set_class_if(&self, high_contrast: bool) {
+        if high_contrast {
+            self.add_css_class("high-contrast");
+        } else {
+            self.remove_css_class("high-contrast");
+        }
+    }
+
+    /// Open fullscreen on the wanted monitor. The canvas has the keyboard focus, so the keys
+    /// work at once and screen readers read the overlay.
     pub fn show_on_monitor(&self) {
         if let Some(monitor) = self.imp().monitor.borrow().as_ref() {
             self.fullscreen_on_monitor(monitor);
         }
+        GtkWindowExt::set_focus(self, Some(&*self.imp().canvas));
         self.present();
+    }
+
+    /// Ask for the keyboard focus (Tab from the other overlay).
+    pub fn take_focus(&self) {
+        self.present();
+        self.imp().canvas.grab_focus();
     }
 
     /// Close without an event.
@@ -194,11 +242,19 @@ impl DaOverlayWindow {
     }
 
     fn key_pressed(&self, key: gdk::Key, state: gdk::ModifierType) -> glib::Propagation {
+        // Shortcuts with Ctrl or Alt (Ctrl+Q, Ctrl+W) are for the application.
+        if state.intersects(gdk::ModifierType::CONTROL_MASK | gdk::ModifierType::ALT_MASK) {
+            return glib::Propagation::Proceed;
+        }
         let shift = state.contains(gdk::ModifierType::SHIFT_MASK);
+        // The arrow keys move the line of the overlay that has the keyboard focus: the guide
+        // line of the target, or the reference line.
         let step = |dx, dy| OverlayEvent::Step { dx, dy, shift };
         let event = match key {
             gdk::Key::Escape => OverlayEvent::Cancel,
             gdk::Key::Return | gdk::Key::KP_Enter | gdk::Key::ISO_Enter => OverlayEvent::Confirm,
+            gdk::Key::Tab | gdk::Key::ISO_Left_Tab => OverlayEvent::SwitchDisplay,
+            gdk::Key::Home | gdk::Key::KP_Home => OverlayEvent::ResetReference,
             gdk::Key::Up | gdk::Key::KP_Up => step(0, -1),
             gdk::Key::Down | gdk::Key::KP_Down => step(0, 1),
             gdk::Key::Left | gdk::Key::KP_Left => step(-1, 0),
@@ -209,9 +265,29 @@ impl DaOverlayWindow {
         glib::Propagation::Stop
     }
 
-    /// Move the guide line like the arrow keys do.
+    /// Move the line of this overlay like the arrow keys do.
     pub fn step(&self, dx: i32, dy: i32, shift: bool) {
         self.imp().canvas.nudge_by_key(dx, dy, shift);
+    }
+
+    /// Home key (reference overlay): the lines go back to the center.
+    pub fn reset_reference(&self) {
+        self.imp().canvas.reset_reference();
+    }
+
+    /// Mark the overlay that gets the arrow keys: the card of the other one is dimmed.
+    pub fn set_active(&self, active: bool) {
+        let card = &*self.imp().card;
+        if active {
+            card.add_css_class("da-active");
+        } else {
+            card.remove_css_class("da-active");
+        }
+    }
+
+    /// Position of the reference line of `axis` in layout coordinates (reference overlay).
+    pub fn reference_pos(&self, axis: Axis) -> Option<i32> {
+        self.imp().canvas.reference_pos(axis)
     }
 
     /// Apply the guide line like Enter does. Without a line nothing happens.

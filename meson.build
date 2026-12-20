@@ -31,7 +31,7 @@ pkgdatadir = datadir / meson.project_name()
 
 dependency('glib-2.0', version: '>= 2.80')
 dependency('gtk4', version: '>= 4.10')
-dependency('libadwaita-1', version: '>= 1.6')
+dependency('libadwaita-1', version: '>= 1.8')
 
 subdir('data')
 subdir('src')

@@ -15,7 +15,15 @@ template $DaWindow: Adw.ApplicationWindow {
         Button refresh_button {
           icon-name: "view-refresh-symbolic";
           tooltip-text: _("Refresh");
-          clicked => $on_refresh_clicked() swapped;
+          action-name: "win.refresh";
+        }
+
+        [end]
+        MenuButton {
+          icon-name: "open-menu-symbolic";
+          tooltip-text: _("Main Menu");
+          primary: true;
+          menu-model: primary_menu;
         }
       }
 
@@ -130,7 +138,7 @@ template $DaWindow: Adw.ApplicationWindow {
 
                 Label {
                   label: _(
-                    "Click a display in the preview to select it. Both dropdowns are also available for keyboard use."
+                    "Click a display in the preview to select it. With the keyboard, use the arrow keys and Enter in the preview, or the two dropdowns."
                   );
                   wrap: true;
                   justify: center;
@@ -166,4 +174,18 @@ template $DaWindow: Adw.ApplicationWindow {
       };
     };
   };
+}
+
+menu primary_menu {
+  section {
+    item {
+      label: _("_Keyboard Shortcuts");
+      action: "win.shortcuts";
+    }
+
+    item {
+      label: _("_About Display Alignment");
+      action: "app.about";
+    }
+  }
 }

@@ -91,6 +91,11 @@ run = [
   "desktop-file-validate $BUILD_DIR/data/*.desktop",
 ]
 
+[tasks."i18n:pot"]
+description = "Generate po/display-alignment.pot from POTFILES.in (not committed; translators and the release job regenerate it)"
+depends = ["setup"]
+run = "meson compile -C $BUILD_DIR display-alignment-pot"
+
 [tasks.deny]
 description = "Check licenses, advisories and banned crates"
 run = "cargo deny check"

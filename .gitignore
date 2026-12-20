@@ -5,3 +5,4 @@
 /_dist
 /.flatpak-builder
 /_tools
+/po/*.pot

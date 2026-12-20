@@ -88,6 +88,8 @@ mod imp {
         pub autostart: RefCell<Option<(String, String)>>,
         /// The change that was applied last, for the result row and Undo.
         pub last_change: RefCell<Option<LastChange>>,
+        /// The preview has the keyboard focus once, when the displays show for the first time.
+        pub focus_set: Cell<bool>,
     }
 
     #[glib::object_subclass]
@@ -191,6 +193,16 @@ mod imp {
                 }
             ));
 
+            let refresh = gio::ActionEntry::builder("refresh")
+                .activate(|win: &super::DaWindow, _, _| win.reload())
+                .build();
+            let shortcuts = gio::ActionEntry::builder("shortcuts")
+                .activate(|win: &super::DaWindow, _, _| {
+                    crate::ui::shortcuts_dialog().present(Some(win));
+                })
+                .build();
+            obj.add_action_entries([refresh, shortcuts]);
+
             self.autostart.replace(debug_autostart());
             obj.sync();
             obj.reload();
@@ -219,6 +231,20 @@ glib::wrapper! {
 impl DaWindow {
     pub fn new(app: &adw::Application) -> Self {
         glib::Object::builder().property("application", app).build()
+    }
+
+    /// After the window was locked (overlays, apply): GTK drops the focus of a window that
+    /// becomes insensitive, so put it back: on the Start button, else on the preview.
+    pub(crate) fn restore_focus(&self) {
+        let imp = self.imp();
+        if imp.stack.visible_child_name().as_deref() != Some("main") {
+            return;
+        }
+        if imp.start_button.is_sensitive() {
+            imp.start_button.grab_focus();
+        } else {
+            imp.preview.grab_focus();
+        }
     }
 
     /// Read the state from Mutter and show it. Called at start, by the refresh button and on
@@ -258,6 +284,13 @@ impl DaWindow {
                 if let Some((target, reference)) = imp.autostart.take()
                     && imp.model.borrow().screen() == &Screen::Ready
                 {
+                    // Show the same selection in the window, so the UI matches the overlays.
+                    {
+                        let mut model = imp.model.borrow_mut();
+                        model.select_reference(&reference);
+                        model.select_target(&target);
+                    }
+                    win.sync();
                     win.start_alignment(&target, &reference);
                 }
             }
@@ -301,6 +334,7 @@ impl DaWindow {
             } = captured;
             let result = apply::align_and_apply(&proxy, &state, &target, &reference, capture).await;
             win.set_sensitive(true);
+            win.restore_focus();
             match result {
                 Ok(change) => {
                     win.imp().last_change.replace(Some(change));
@@ -326,6 +360,7 @@ impl DaWindow {
         glib::spawn_future_local(async move {
             let result = apply::undo(&proxy, &change).await;
             win.set_sensitive(true);
+            win.restore_focus();
             match result {
                 Ok(()) => {
                     win.imp().last_change.replace(None);
@@ -449,7 +484,13 @@ impl DaWindow {
         let model = imp.model.borrow();
 
         match model.screen() {
-            Screen::Ready => imp.stack.set_visible_child_name("main"),
+            Screen::Ready => {
+                imp.stack.set_visible_child_name("main");
+                // Keyboard users start at the preview, where the target is picked.
+                if !imp.focus_set.replace(true) {
+                    imp.preview.grab_focus();
+                }
+            }
             other => {
                 let (icon, title, description, retry) = match other {
                     Screen::Loading => (

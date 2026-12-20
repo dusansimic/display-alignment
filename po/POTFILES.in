@@ -4,6 +4,7 @@ data/me.dusansimic.DisplayAlignment.metainfo.xml.in
 src/apply.rs
 src/guides.rs
 src/session.rs
+src/ui/dialogs.rs
 src/ui/layout_preview.rs
 src/ui/overlay.blp
 src/ui/window.blp

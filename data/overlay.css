@@ -14,6 +14,37 @@ window.da-overlay .da-overlay-card {
   padding: 12px 20px;
 }
 
+/* The overlay that gets the arrow keys has a bright card; the other one is dimmed. */
+window.da-overlay .da-overlay-card {
+  opacity: 0.6;
+  border: 2px solid transparent;
+}
+
+window.da-overlay .da-overlay-card.da-active {
+  opacity: 1;
+  border-color: rgba(255, 255, 255, 0.85);
+}
+
 window.da-overlay .da-overlay-card label.hint {
   color: rgba(255, 255, 255, 0.78);
+}
+
+/* High contrast: an almost opaque layer, white text and an outline on the card. */
+window.da-overlay.high-contrast {
+  background-color: rgba(0, 0, 0, 0.94);
+}
+
+window.da-overlay.high-contrast .da-overlay-card {
+  background-color: #000000;
+  opacity: 1;
+  border: 2px dashed #ffffff;
+}
+
+/* No dimming in high contrast: the card of the active display has a solid outline instead. */
+window.da-overlay.high-contrast .da-overlay-card.da-active {
+  border-style: solid;
+}
+
+window.da-overlay.high-contrast .da-overlay-card label.hint {
+  color: #ffffff;
 }

@@ -4,7 +4,7 @@
 //! The widget only draws. The geometry (scale, hit testing) is in `display_alignment::preview`.
 //! A click on a display emits `display-selected` with the connector of the display.
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::sync::OnceLock;
 
 use adw::prelude::*;
@@ -14,8 +14,8 @@ use gtk::{gdk, glib, graphene, gsk, pango};
 
 use display_alignment::{
     layout::Rect,
-    preview::{self, Fit},
-    viewmodel::DisplayEntry,
+    preview::{self, Dir, Fit},
+    viewmodel::{DisplayEntry, Role, display_description},
 };
 
 /// Space between the widget edge and the drawn layout.
@@ -32,6 +32,9 @@ mod imp {
         pub displays: RefCell<Vec<DisplayEntry>>,
         pub target: RefCell<Option<String>>,
         pub reference: RefCell<Option<String>>,
+        /// The display that the keyboard is on (index into `displays`). It is only drawn
+        /// while the widget has the keyboard focus.
+        pub cursor: Cell<Option<usize>>,
     }
 
     #[glib::object_subclass]
@@ -42,7 +45,8 @@ mod imp {
 
         fn class_init(klass: &mut Self::Class) {
             klass.set_css_name("layout-preview");
-            klass.set_accessible_role(gtk::AccessibleRole::Img);
+            // The widget handles the arrow keys itself, like a custom composite control.
+            klass.set_accessible_role(gtk::AccessibleRole::Group);
         }
     }
 
@@ -62,6 +66,45 @@ mod imp {
             self.parent_constructed();
             let obj = self.obj();
 
+            // Keyboard: the preview takes the focus, the arrow keys move a cursor from display to
+            // display and Enter or Space selects the display as the one to align.
+            obj.set_focusable(true);
+            obj.set_focus_on_click(true);
+            let key = gtk::EventControllerKey::new();
+            key.connect_key_pressed(glib::clone!(
+                #[weak]
+                obj,
+                #[upgrade_or]
+                glib::Propagation::Proceed,
+                move |_, key, _, state| obj.key_pressed(key, state)
+            ));
+            obj.add_controller(key);
+            let focus = gtk::EventControllerFocus::new();
+            focus.connect_enter(glib::clone!(
+                #[weak]
+                obj,
+                move |_| obj.focus_changed()
+            ));
+            focus.connect_leave(glib::clone!(
+                #[weak]
+                obj,
+                move |_| obj.focus_changed()
+            ));
+            obj.add_controller(focus);
+
+            // The colors depend on the style: redraw when it changes.
+            let style = adw::StyleManager::default();
+            for property in ["dark", "high-contrast", "accent-color"] {
+                style.connect_notify_local(
+                    Some(property),
+                    glib::clone!(
+                        #[weak]
+                        obj,
+                        move |_, _| obj.queue_draw()
+                    ),
+                );
+            }
+
             let click = gtk::GestureClick::new();
             click.set_button(gdk::BUTTON_PRIMARY);
             click.connect_released(glib::clone!(
@@ -69,8 +112,8 @@ mod imp {
                 obj,
                 move |_, _, x, y| {
                     if let Some(i) = obj.display_at(x, y) {
-                        let connector = obj.imp().displays.borrow()[i].connector.clone();
-                        obj.emit_by_name::<()>("display-selected", &[&connector]);
+                        obj.imp().cursor.set(Some(i));
+                        obj.select(i);
                     }
                 }
             ));
@@ -141,7 +184,11 @@ pub(super) fn palette(widget: &impl IsA<gtk::Widget>, name: &str, fallback: &str
 
 impl DaLayoutPreview {
     pub fn set_displays(&self, displays: Vec<DisplayEntry>) {
-        self.imp().displays.replace(displays);
+        let imp = self.imp();
+        if imp.cursor.get().is_some_and(|i| i >= displays.len()) {
+            imp.cursor.set(None);
+        }
+        imp.displays.replace(displays);
         self.update_description();
         self.queue_draw();
     }
@@ -150,7 +197,87 @@ impl DaLayoutPreview {
         let imp = self.imp();
         imp.target.replace(target.map(str::to_owned));
         imp.reference.replace(reference.map(str::to_owned));
+        self.update_description();
         self.queue_draw();
+    }
+
+    /// Emit `display-selected` for the display at `index`.
+    fn select(&self, index: usize) {
+        let connector = self
+            .imp()
+            .displays
+            .borrow()
+            .get(index)
+            .map(|d| d.connector.clone());
+        if let Some(connector) = connector {
+            self.emit_by_name::<()>("display-selected", &[&connector]);
+        }
+    }
+
+    /// Index of the display that is the target now, else the first one.
+    fn home_index(&self) -> Option<usize> {
+        let imp = self.imp();
+        let displays = imp.displays.borrow();
+        let target = imp.target.borrow();
+        target
+            .as_deref()
+            .and_then(|t| {
+                displays
+                    .iter()
+                    .position(|d| d.connectors.iter().any(|c| c == t))
+            })
+            .or(if displays.is_empty() { None } else { Some(0) })
+    }
+
+    fn keyboard_visible(&self) -> bool {
+        self.has_focus() && self.state_flags().contains(gtk::StateFlags::FOCUS_VISIBLE)
+    }
+
+    fn focus_changed(&self) {
+        let imp = self.imp();
+        if self.has_focus() {
+            if imp.cursor.get().is_none() {
+                imp.cursor.set(self.home_index());
+            }
+        } else {
+            imp.cursor.set(None);
+        }
+        self.update_description();
+        self.queue_draw();
+    }
+
+    fn key_pressed(&self, key: gdk::Key, state: gdk::ModifierType) -> glib::Propagation {
+        if state.intersects(gdk::ModifierType::CONTROL_MASK | gdk::ModifierType::ALT_MASK) {
+            return glib::Propagation::Proceed;
+        }
+        let dir = match key {
+            gdk::Key::Left | gdk::Key::KP_Left => Some(Dir::Left),
+            gdk::Key::Right | gdk::Key::KP_Right => Some(Dir::Right),
+            gdk::Key::Up | gdk::Key::KP_Up => Some(Dir::Up),
+            gdk::Key::Down | gdk::Key::KP_Down => Some(Dir::Down),
+            _ => None,
+        };
+        let imp = self.imp();
+        if let Some(dir) = dir {
+            let from = imp.cursor.get().or_else(|| self.home_index());
+            let to = from.and_then(|from| preview::neighbor(&self.rects(), from, dir));
+            if let Some(to) = to {
+                imp.cursor.set(Some(to));
+                self.update_description();
+                self.queue_draw();
+            }
+            return glib::Propagation::Stop;
+        }
+        match key {
+            gdk::Key::Return | gdk::Key::KP_Enter | gdk::Key::ISO_Enter | gdk::Key::space => {
+                if let Some(i) = imp.cursor.get().or_else(|| self.home_index()) {
+                    imp.cursor.set(Some(i));
+                    self.select(i);
+                }
+                glib::Propagation::Stop
+            }
+            _ => glib::Propagation::Proceed,
+        }
     }
 
     pub fn connect_display_selected<F: Fn(&Self, &str) + 'static>(
@@ -165,10 +292,48 @@ impl DaLayoutPreview {
         })
     }
 
+    /// Screen reader text: the label names the widget. The description tells about the display
+    /// under the keyboard cursor while the widget has the focus, else about all displays, with
+    /// number, name, size, position and role.
     fn update_description(&self) {
-        self.update_property(&[gtk::accessible::Property::Label(&gettext(
-            "Layout of the connected displays",
-        ))]);
+        let imp = self.imp();
+        let displays = imp.displays.borrow();
+        let total = displays.len();
+        let describe = |d: &DisplayEntry| display_description(d, total, self.role_kind(d));
+        let cursor = imp
+            .cursor
+            .get()
+            .filter(|_| self.has_focus())
+            .and_then(|i| displays.get(i));
+        let text = match cursor {
+            Some(d) => {
+                let hint = gettext(
+                    "Arrow keys move between displays, Enter selects the display to align.",
+                );
+                format!("{} {hint}", describe(d))
+            }
+            None => displays.iter().map(describe).collect::<Vec<_>>().join(" "),
+        };
+        self.update_property(&[
+            gtk::accessible::Property::Label(&gettext("Layout of the connected displays")),
+            gtk::accessible::Property::Description(&text),
+        ]);
+    }
+
+    fn role_kind(&self, d: &DisplayEntry) -> Option<Role> {
+        let imp = self.imp();
+        let is = |c: &RefCell<Option<String>>| {
+            c.borrow()
+                .as_deref()
+                .is_some_and(|c| d.connectors.iter().any(|x| x == c))
+        };
+        if is(&imp.target) {
+            Some(Role::Target)
+        } else if is(&imp.reference) {
+            Some(Role::Reference)
+        } else {
+            None
+        }
     }
 
     fn rects(&self) -> Vec<Rect> {
@@ -196,7 +361,7 @@ impl DaLayoutPreview {
         preview::hit_test(&rects, &fit, x, y)
     }
 
-    fn style_for(&self, d: &DisplayEntry, dark: bool) -> Style {
+    fn style_for(&self, d: &DisplayEntry, dark: bool, high_contrast: bool) -> Style {
         let imp = self.imp();
         let is = |c: &RefCell<Option<String>>| {
             c.borrow()
@@ -205,52 +370,62 @@ impl DaLayoutPreview {
         };
         let (target, reference) = (is(&imp.target), is(&imp.reference));
         // Orange: display to align. Blue: reference. Darker shades in light mode for contrast.
+        // High contrast: the strongest shades, thicker borders, stronger fill.
         let (color, border) = if target {
-            let (n, f) = if dark {
-                ("orange_2", "#ffa348")
-            } else {
-                ("orange_4", "#e66100")
+            let (n, f) = match (dark, high_contrast) {
+                (true, false) => ("orange_2", "#ffa348"),
+                (true, true) => ("orange_1", "#ffbe6f"),
+                (false, false) => ("orange_4", "#e66100"),
+                (false, true) => ("orange_5", "#c64600"),
             };
-            (Some(palette(self, n, f)), 3.0)
+            (
+                Some(palette(self, n, f)),
+                if high_contrast { 4.0 } else { 3.0 },
+            )
         } else if reference {
-            let (n, f) = if dark {
-                ("blue_2", "#62a0ea")
-            } else {
-                ("blue_4", "#1c71d8")
+            let (n, f) = match (dark, high_contrast) {
+                (true, false) => ("blue_2", "#62a0ea"),
+                (true, true) => ("blue_1", "#99c1f1"),
+                (false, false) => ("blue_4", "#1c71d8"),
+                (false, true) => ("blue_5", "#1a5fb4"),
             };
-            (Some(palette(self, n, f)), 3.0)
+            (
+                Some(palette(self, n, f)),
+                if high_contrast { 4.0 } else { 3.0 },
+            )
         } else {
-            (None, 1.5)
+            (None, if high_contrast { 2.5 } else { 1.5 })
         };
         let fg = self.color();
         match color {
             Some(c) => Style {
-                fill: gdk::RGBA::new(c.red(), c.green(), c.blue(), 0.22),
+                fill: gdk::RGBA::new(
+                    c.red(),
+                    c.green(),
+                    c.blue(),
+                    if high_contrast { 0.35 } else { 0.22 },
+                ),
                 outline: c,
                 border,
             },
             None => Style {
                 fill: gdk::RGBA::new(fg.red(), fg.green(), fg.blue(), 0.07),
-                outline: gdk::RGBA::new(fg.red(), fg.green(), fg.blue(), 0.35),
+                outline: gdk::RGBA::new(
+                    fg.red(),
+                    fg.green(),
+                    fg.blue(),
+                    if high_contrast { 0.9 } else { 0.35 },
+                ),
                 border,
             },
         }
     }
 
     fn role_of(&self, d: &DisplayEntry) -> Option<String> {
-        let imp = self.imp();
-        let is = |c: &RefCell<Option<String>>| {
-            c.borrow()
-                .as_deref()
-                .is_some_and(|c| d.connectors.iter().any(|x| x == c))
-        };
-        if is(&imp.target) {
-            Some(gettext("Align"))
-        } else if is(&imp.reference) {
-            Some(gettext("Reference"))
-        } else {
-            None
-        }
+        self.role_kind(d).map(|role| match role {
+            Role::Target => gettext("Align"),
+            Role::Reference => gettext("Reference"),
+        })
     }
 
     fn draw(&self, snapshot: &gtk::Snapshot) {
@@ -259,10 +434,16 @@ impl DaLayoutPreview {
         let Some(fit) = self.fit(&rects) else {
             return;
         };
-        let dark = adw::StyleManager::default().is_dark();
+        let manager = adw::StyleManager::default();
+        let (dark, high_contrast) = (manager.is_dark(), manager.is_high_contrast());
         let fg = self.color();
+        let cursor = if self.keyboard_visible() {
+            self.imp().cursor.get()
+        } else {
+            None
+        };
 
-        for d in displays.iter() {
+        for (i, d) in displays.iter().enumerate() {
             let full = preview::map_rect(&fit, &d.rect);
             let inner = (
                 full.x + GAP / 2.0,
@@ -277,7 +458,7 @@ impl DaLayoutPreview {
                 inner.3 as f32,
             );
             let rounded = gsk::RoundedRect::from_rect(bounds, RADIUS);
-            let style = self.style_for(d, dark);
+            let style = self.style_for(d, dark, high_contrast);
 
             snapshot.push_rounded_clip(&rounded);
             snapshot.append_color(&style.fill, &bounds);
@@ -289,6 +470,23 @@ impl DaLayoutPreview {
             );
 
             self.draw_labels(snapshot, d, bounds, &fg, &style.outline);
+
+            // The keyboard cursor: a ring in the text color, outside the display's own border.
+            // Blue and orange already mean "reference" and "display to align", and the system
+            // accent can be either of them, so the accent is not used for the ring. The
+            // focus outline of the whole widget (libadwaita) follows the accent.
+            if cursor == Some(i) {
+                let ring = gsk::RoundedRect::from_rect(
+                    graphene::Rect::new(
+                        bounds.x() - 4.0,
+                        bounds.y() - 4.0,
+                        bounds.width() + 8.0,
+                        bounds.height() + 8.0,
+                    ),
+                    RADIUS + 4.0,
+                );
+                snapshot.append_border(&ring, &[3.0; 4], &[fg; 4]);
+            }
         }
     }
 

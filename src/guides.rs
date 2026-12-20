@@ -20,6 +20,10 @@ pub const END_BOX_WIDTH: f64 = 0.50;
 pub const END_BOX_HEIGHT: f64 = 0.08;
 /// Thickness of a guide line in logical pixels.
 pub const LINE_THICKNESS: f64 = 2.0;
+/// Thickness in high-contrast mode.
+pub const LINE_THICKNESS_HIGH_CONTRAST: f64 = 4.0;
+/// How close (logical pixels) the pointer must be to a reference line to grab it.
+pub const GRAB_DISTANCE: f64 = 14.0;
 /// Step of the arrow keys and of the scroll wheel, in logical pixels. With Shift it is 10 times
 /// larger.
 pub const STEP: i32 = 1;
@@ -245,7 +249,7 @@ impl TargetGuide {
     }
 
     /// The line as a rectangle across the window, snapped to device pixels.
-    pub fn line_rect(&self, scale: f64) -> Option<RectF> {
+    pub fn line_rect(&self, scale: f64, thickness: f64) -> Option<RectF> {
         let line = self.line?;
         Some(line_across(
             line.axis,
@@ -253,6 +257,7 @@ impl TargetGuide {
             f64::from(self.width),
             f64::from(self.height),
             scale,
+            thickness,
         ))
     }
 
@@ -283,11 +288,20 @@ impl TargetGuide {
     }
 }
 
+/// Thickness of the guide lines: thicker in high-contrast mode.
+pub fn line_thickness(high_contrast: bool) -> f64 {
+    if high_contrast {
+        LINE_THICKNESS_HIGH_CONTRAST
+    } else {
+        LINE_THICKNESS
+    }
+}
+
 /// A line of `thickness` across the window, centered on `center` on its axis. The edges are
 /// snapped to device pixels, so the line is crisp at fractional scales: at 1.25 the 2 px line
 /// is 3 device pixels wide (2.4 logical pixels).
-pub fn line_across(axis: Axis, center: f64, w: f64, h: f64, scale: f64) -> RectF {
-    let (start, len) = snap_line(center, LINE_THICKNESS, scale);
+pub fn line_across(axis: Axis, center: f64, w: f64, h: f64, scale: f64, thickness: f64) -> RectF {
+    let (start, len) = snap_line(center, thickness, scale);
     match axis {
         Axis::Y => RectF {
             x: 0.0,
@@ -310,6 +324,185 @@ pub fn snap_line(center: f64, thickness: f64, scale: f64) -> (f64, f64) {
     let device_len = (thickness * scale).round().max(1.0);
     let device_start = (center * scale - device_len / 2.0).round();
     (device_start / scale, device_len / scale)
+}
+
+/// State of the reference crosshair. By default both lines are at the center of the display.
+/// The user can move a line (drag, arrow keys, wheel) to the height or position that matters
+/// most, because two displays of different pixel density are only exactly continuous at one
+/// height. A line that was never moved stays at the center and follows the window size.
+///
+/// Moved positions are kept in local window pixels, like the guide of the target, and are
+/// converted to layout coordinates with [`to_layout`] when the capture is made.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ReferenceGuide {
+    /// Logical size of the display in layout coordinates.
+    layout_size: (i32, i32),
+    /// Size of the window in local pixels.
+    size: (i32, i32),
+    /// The relation of the target to the reference. It decides which axis is used.
+    side: Option<Side>,
+    /// Moved positions: `[x, y]`. `None` is the center.
+    custom: [Option<i32>; 2],
+}
+
+fn slot(axis: Axis) -> usize {
+    match axis {
+        Axis::X => 0,
+        Axis::Y => 1,
+    }
+}
+
+impl ReferenceGuide {
+    pub fn new(layout_size: (i32, i32), side: Option<Side>) -> Self {
+        Self {
+            layout_size,
+            size: (0, 0),
+            side,
+            custom: [None, None],
+        }
+    }
+
+    pub fn layout_size(&self) -> (i32, i32) {
+        self.layout_size
+    }
+
+    /// Size of the window. A moved line that is outside of the new size is moved inside.
+    pub fn set_size(&mut self, width: i32, height: i32) {
+        self.size = (width.max(0), height.max(0));
+        for axis in [Axis::X, Axis::Y] {
+            if let Some(value) = self.custom[slot(axis)] {
+                self.custom[slot(axis)] = Some(self.clamp(axis, value));
+            }
+        }
+    }
+
+    /// Does the line of this axis count for the target? With a known relation only the line
+    /// that the target moves along is used; the other one is only shown.
+    pub fn is_used(&self, axis: Axis) -> bool {
+        self.side.is_none_or(|side| side.free_axis() == axis)
+    }
+
+    /// Has the user moved this line?
+    pub fn is_custom(&self, axis: Axis) -> bool {
+        self.custom[slot(axis)].is_some()
+    }
+
+    fn extent(&self, axis: Axis) -> i32 {
+        match axis {
+            Axis::X => self.size.0,
+            Axis::Y => self.size.1,
+        }
+    }
+
+    fn layout_extent(&self, axis: Axis) -> i32 {
+        match axis {
+            Axis::X => self.layout_size.0,
+            Axis::Y => self.layout_size.1,
+        }
+    }
+
+    fn clamp(&self, axis: Axis, value: i32) -> i32 {
+        value.clamp(0, (self.extent(axis) - 1).max(0))
+    }
+
+    /// Position of the line in local window pixels.
+    pub fn local(&self, axis: Axis) -> f64 {
+        match self.custom[slot(axis)] {
+            Some(value) => f64::from(value),
+            None => reference_center_local(self.layout_extent(axis), self.extent(axis)),
+        }
+    }
+
+    /// Position of the line in layout coordinates, for the capture.
+    pub fn reference_pos(&self, axis: Axis) -> i32 {
+        match self.custom[slot(axis)] {
+            Some(value) => to_layout(value, self.extent(axis), self.layout_extent(axis)),
+            None => reference_center(self.layout_extent(axis)),
+        }
+    }
+
+    /// Put a line at a local position (drag). Returns true when something changed. A line
+    /// that is not used for this relation does not move.
+    pub fn set_local(&mut self, axis: Axis, value: f64) -> bool {
+        if !self.is_used(axis) {
+            return false;
+        }
+        let value = self.clamp(axis, value.round() as i32);
+        let before = self.custom[slot(axis)];
+        self.custom[slot(axis)] = Some(value);
+        before != Some(value)
+    }
+
+    /// Move a line by `delta` pixels (arrow keys, wheel). The first move starts at the
+    /// current position, so a step from the center is exactly one step.
+    pub fn nudge(&mut self, axis: Axis, delta: i32) -> bool {
+        if !self.is_used(axis) {
+            return false;
+        }
+        let start = self.local(axis).round() as i32;
+        let value = self.clamp(axis, start.saturating_add(delta));
+        let before = self.custom[slot(axis)];
+        self.custom[slot(axis)] = Some(value);
+        before != Some(value)
+    }
+
+    /// Back to the center. Returns true when something changed.
+    pub fn reset(&mut self) -> bool {
+        let before = self.custom;
+        self.custom = [None, None];
+        before != self.custom
+    }
+
+    /// The line that is under the point, if one is within [`GRAB_DISTANCE`]. When both lines
+    /// are near (at the crossing) the nearest wins.
+    pub fn hit_line(&self, x: f64, y: f64) -> Option<Axis> {
+        let candidates = [
+            (Axis::Y, (y - self.local(Axis::Y)).abs()),
+            (Axis::X, (x - self.local(Axis::X)).abs()),
+        ];
+        candidates
+            .into_iter()
+            .filter(|&(axis, d)| d <= GRAB_DISTANCE && self.is_used(axis))
+            .min_by(|a, b| a.1.total_cmp(&b.1))
+            .map(|(axis, _)| axis)
+    }
+
+    /// Text of the readout of a moved line and the top-left corner for a box of `text_w` x
+    /// `text_h`: beside the line, on the screen. `None` for a line at the center.
+    pub fn readout(&self, axis: Axis, text_w: f64, text_h: f64) -> Option<(String, f64, f64)> {
+        self.custom[slot(axis)]?;
+        let (w, h) = (f64::from(self.size.0), f64::from(self.size.1));
+        let value = self.local(axis);
+        let gap = 10.0;
+        let (x, y) = match axis {
+            Axis::Y => (24.0, value - text_h - gap),
+            Axis::X => (value + gap, h - text_h - 24.0),
+        };
+        let x = x.clamp(0.0, (w - text_w).max(0.0));
+        // A horizontal line close to the top has its text below it.
+        let y = if axis == Axis::Y && y < 0.0 {
+            value + gap
+        } else {
+            y
+        };
+        let y = y.clamp(0.0, (h - text_h).max(0.0));
+        Some((reference_readout_text(axis, self.reference_pos(axis)), x, y))
+    }
+}
+
+/// Which line takes the wheel: the one under the pointer, else the horizontal line for the
+/// vertical wheel and the vertical line for the horizontal wheel. Returns the axis and the
+/// delta to use, or `None` when there is no delta.
+pub fn scroll_axis(hover: Option<Axis>, dx: f64, dy: f64) -> Option<(Axis, f64)> {
+    let delta = |primary: f64, other: f64| if primary != 0.0 { primary } else { other };
+    match hover {
+        Some(Axis::Y) => Some((Axis::Y, delta(dy, dx))),
+        Some(Axis::X) => Some((Axis::X, delta(dx, dy))),
+        None if dy != 0.0 => Some((Axis::Y, dy)),
+        None if dx != 0.0 => Some((Axis::X, dx)),
+        None => None,
+    }
+    .filter(|&(_, d)| d != 0.0)
 }
 
 /// Layout coordinate of the center line of the reference display: half of its logical size, the
@@ -396,22 +589,89 @@ pub fn target_title(name: &str) -> String {
     fill(gettext("Align · {name}"), &[("name", name)])
 }
 
-pub fn reference_hint() -> String {
-    gettext("Esc to cancel")
+/// Hint of the reference overlay. The line that counts depends on the relation.
+pub fn reference_hint(side: Option<Side>) -> String {
+    match side.map(Side::free_axis) {
+        Some(Axis::Y) => gettext(
+            "Drag the line, or use ↑↓ (Shift 10 px), to the height that matters most · Home to reset · Tab to switch display · Esc to cancel",
+        ),
+        Some(Axis::X) => gettext(
+            "Drag the line, or use ←→ (Shift 10 px), to the position that matters most · Home to reset · Tab to switch display · Esc to cancel",
+        ),
+        None => gettext(
+            "Drag a line, or use the arrow keys (Shift 10 px), to the place that matters most · Home to reset · Tab to switch display · Esc to cancel",
+        ),
+    }
 }
 
 pub fn target_hint(side: Option<Side>) -> String {
     match side.map(Side::free_axis) {
         Some(Axis::Y) => gettext(
-            "Hover a side box · ↑↓ 1 px (Shift 10 px) · Click or Enter to apply · Esc to cancel",
+            "Hover a side box · ↑↓ 1 px (Shift 10 px) · Click or Enter to apply · Tab to switch display · Esc to cancel",
         ),
         Some(Axis::X) => gettext(
-            "Hover the top or bottom box · ←→ 1 px (Shift 10 px) · Click or Enter to apply · Esc to cancel",
+            "Hover the top or bottom box · ←→ 1 px (Shift 10 px) · Click or Enter to apply · Tab to switch display · Esc to cancel",
         ),
         None => gettext(
-            "Hover a box · Arrow keys 1 px (Shift 10 px) · Click or Enter to apply · Esc to cancel",
+            "Hover a box · Arrow keys 1 px (Shift 10 px) · Click or Enter to apply · Tab to switch display · Esc to cancel",
         ),
     }
+}
+
+/// Accessible description of an overlay: what it is for and how to use it.
+pub fn reference_description(name: &str) -> String {
+    fill(
+        gettext(
+            "Reference display {name}. Blue lines mark the position on this display that the other display is aligned to.",
+        ),
+        &[("name", name)],
+    )
+}
+
+pub fn target_description(name: &str) -> String {
+    fill(
+        gettext(
+            "Display to align {name}. Move the orange guide line to the same place as the blue line on the reference display.",
+        ),
+        &[("name", name)],
+    )
+}
+
+/// Accessible text of the state of the target line, for example `Guide line at y = 412 px`.
+pub fn line_state_text(line: Option<Line>) -> String {
+    match line {
+        None => gettext("No guide line yet. Use the arrow keys to start one."),
+        Some(line) => fill(
+            gettext("Guide line at {axis} = {value} px. Press Enter to apply."),
+            &[
+                ("axis", axis_name(line.axis)),
+                ("value", &line.value.to_string()),
+            ],
+        ),
+    }
+}
+
+/// Accessible text of the state of the reference lines.
+pub fn reference_state_text(x: i32, y: i32) -> String {
+    fill(
+        gettext("Reference lines at x = {x} px and y = {y} px."),
+        &[("x", &x.to_string()), ("y", &y.to_string())],
+    )
+}
+
+fn axis_name(axis: Axis) -> &'static str {
+    match axis {
+        Axis::X => "x",
+        Axis::Y => "y",
+    }
+}
+
+/// The readout of a moved reference line, for example `y = 612 px · Home to reset`.
+pub fn reference_readout_text(axis: Axis, value: i32) -> String {
+    fill(
+        gettext("{axis} = {value} px · Home to reset"),
+        &[("axis", axis_name(axis)), ("value", &value.to_string())],
+    )
 }
 
 pub fn inactive_box_text() -> String {
@@ -420,13 +680,9 @@ pub fn inactive_box_text() -> String {
 
 /// The readout near the line, for example `y = 412 px · Click to apply`.
 pub fn readout_text(axis: Axis, value: i32) -> String {
-    let axis = match axis {
-        Axis::X => "x",
-        Axis::Y => "y",
-    };
     fill(
         gettext("{axis} = {value} px · Click to apply"),
-        &[("axis", axis), ("value", &value.to_string())],
+        &[("axis", axis_name(axis)), ("value", &value.to_string())],
     )
 }
 
@@ -619,13 +875,13 @@ mod tests {
     #[test]
     fn line_rect_spans_the_window() {
         let mut g = guide(Some(Side::Left));
-        assert_eq!(g.line_rect(1.0), None);
+        assert_eq!(g.line_rect(1.0, 2.0), None);
         g.pointer(10.0, 200.0);
-        let h = g.line_rect(1.0).unwrap();
+        let h = g.line_rect(1.0, 2.0).unwrap();
         assert_eq!((h.x, h.y, h.w, h.h), (0.0, 199.0, 1000.0, 2.0));
         let mut g = guide(Some(Side::Above));
         g.pointer(300.0, 10.0);
-        let v = g.line_rect(1.0).unwrap();
+        let v = g.line_rect(1.0, 2.0).unwrap();
         assert_eq!((v.x, v.y, v.w, v.h), (299.0, 0.0, 2.0, 500.0));
     }
 
@@ -732,11 +988,171 @@ mod tests {
     fn texts_are_filled() {
         assert_eq!(reference_title("Built-in"), "Reference · Built-in");
         assert_eq!(target_title("DELL"), "Align · DELL");
-        assert_eq!(reference_hint(), "Esc to cancel");
+        assert!(reference_hint(Some(Side::Left)).contains("↑↓"));
+        assert!(reference_hint(Some(Side::Above)).contains("←→"));
+        assert!(reference_hint(None).contains("arrow keys"));
+        assert!(reference_hint(None).contains("Esc to cancel"));
         assert!(target_hint(Some(Side::Left)).starts_with("Hover a side box"));
         assert!(target_hint(Some(Side::Below)).contains("←→"));
         assert!(target_hint(None).contains("Arrow keys"));
         assert_eq!(inactive_box_text(), "Not used for this layout");
+    }
+
+    #[test]
+    fn high_contrast_lines_are_thicker() {
+        assert!(line_thickness(true) > line_thickness(false));
+        let mut g = guide(Some(Side::Left));
+        g.pointer(10.0, 200.0);
+        let thin = g.line_rect(1.0, line_thickness(false)).unwrap();
+        let thick = g.line_rect(1.0, line_thickness(true)).unwrap();
+        assert_eq!((thin.h, thick.h), (2.0, 4.0));
+        // Both stay centered on the line.
+        assert_eq!(thin.y + thin.h / 2.0, thick.y + thick.h / 2.0);
+    }
+
+    fn reference(side: Option<Side>) -> ReferenceGuide {
+        // Layout 1536 x 960 (a 1920 x 1200 display at 1.25) shown in a 1536 x 960 window.
+        let mut g = ReferenceGuide::new((1536, 960), side);
+        g.set_size(1536, 960);
+        g
+    }
+
+    #[test]
+    fn reference_defaults_to_the_center() {
+        let g = reference(None);
+        assert_eq!((g.local(Axis::X), g.local(Axis::Y)), (768.0, 480.0));
+        assert_eq!(
+            (g.reference_pos(Axis::X), g.reference_pos(Axis::Y)),
+            (768, 480)
+        );
+        assert!(!g.is_custom(Axis::X) && !g.is_custom(Axis::Y));
+        assert_eq!(g.readout(Axis::Y, 100.0, 20.0), None);
+    }
+
+    #[test]
+    fn reference_line_moves_and_gives_a_layout_position() {
+        let mut g = reference(Some(Side::Right));
+        assert!(g.set_local(Axis::Y, 612.4));
+        assert_eq!(g.local(Axis::Y), 612.0);
+        assert_eq!(g.reference_pos(Axis::Y), 612);
+        assert!(g.is_custom(Axis::Y));
+        // The same value is no change.
+        assert!(!g.set_local(Axis::Y, 612.0));
+        // The first key step starts at the center: one step, not a jump.
+        let mut g = reference(Some(Side::Right));
+        assert!(g.nudge(Axis::Y, 1));
+        assert_eq!(g.reference_pos(Axis::Y), 481);
+        assert!(g.nudge(Axis::Y, -10));
+        assert_eq!(g.reference_pos(Axis::Y), 471);
+        // Clamped to the window.
+        g.nudge(Axis::Y, -5000);
+        assert_eq!(g.local(Axis::Y), 0.0);
+        assert!(!g.nudge(Axis::Y, -1));
+        g.nudge(Axis::Y, 5000);
+        assert_eq!(g.local(Axis::Y), 959.0);
+    }
+
+    #[test]
+    fn reference_position_is_converted_in_physical_layout_mode() {
+        // Layout in device pixels (1200 high), window in logical pixels (960).
+        let mut g = ReferenceGuide::new((1920, 1200), None);
+        g.set_size(1536, 960);
+        assert_eq!(g.local(Axis::Y), 480.0);
+        assert_eq!(g.reference_pos(Axis::Y), 600);
+        g.set_local(Axis::Y, 412.0);
+        assert_eq!(g.reference_pos(Axis::Y), 515);
+    }
+
+    #[test]
+    fn only_the_used_axis_moves_for_a_known_relation() {
+        let mut g = reference(Some(Side::Left));
+        assert!(g.is_used(Axis::Y) && !g.is_used(Axis::X));
+        assert!(!g.set_local(Axis::X, 100.0));
+        assert!(!g.nudge(Axis::X, 5));
+        assert!(!g.is_custom(Axis::X));
+        let g = reference(Some(Side::Below));
+        assert!(g.is_used(Axis::X) && !g.is_used(Axis::Y));
+        let g = reference(None);
+        assert!(g.is_used(Axis::X) && g.is_used(Axis::Y));
+    }
+
+    #[test]
+    fn reference_reset_and_resize() {
+        let mut g = reference(None);
+        g.set_local(Axis::Y, 900.0);
+        g.set_local(Axis::X, 50.0);
+        g.set_size(1536, 500);
+        assert_eq!(g.local(Axis::Y), 499.0);
+        assert_eq!(g.local(Axis::X), 50.0);
+        assert!(g.reset());
+        assert!(!g.reset());
+        assert_eq!(g.local(Axis::X), 768.0);
+        assert_eq!(g.local(Axis::Y), 250.0);
+    }
+
+    #[test]
+    fn reference_lines_are_grabbed_near_the_pointer() {
+        let mut g = reference(None);
+        // Lines at x = 768 and y = 480.
+        assert_eq!(g.hit_line(100.0, 485.0), Some(Axis::Y));
+        assert_eq!(g.hit_line(770.0, 100.0), Some(Axis::X));
+        assert_eq!(g.hit_line(100.0, 100.0), None);
+        assert_eq!(g.hit_line(100.0, 480.0 + GRAB_DISTANCE + 1.0), None);
+        // At the crossing the nearer line wins.
+        assert_eq!(g.hit_line(770.0, 490.0), Some(Axis::X));
+        assert_eq!(g.hit_line(760.0, 482.0), Some(Axis::Y));
+        // An unused line cannot be grabbed.
+        g = reference(Some(Side::Right));
+        assert_eq!(g.hit_line(770.0, 100.0), None);
+        assert_eq!(g.hit_line(100.0, 480.0), Some(Axis::Y));
+    }
+
+    #[test]
+    fn reference_readout_shows_only_a_moved_line() {
+        let mut g = reference(None);
+        g.set_local(Axis::Y, 300.0);
+        let (text, x, y) = g.readout(Axis::Y, 120.0, 24.0).unwrap();
+        assert_eq!(text, "y = 300 px · Home to reset");
+        assert_eq!((x, y), (24.0, 300.0 - 24.0 - 10.0));
+        assert_eq!(g.readout(Axis::X, 120.0, 24.0), None);
+        // Near the top the text goes below the line.
+        g.set_local(Axis::Y, 5.0);
+        let (_, _, y) = g.readout(Axis::Y, 120.0, 24.0).unwrap();
+        assert_eq!(y, 15.0);
+        g.set_local(Axis::X, 1530.0);
+        let (text, x, y) = g.readout(Axis::X, 120.0, 24.0).unwrap();
+        assert_eq!(text, "x = 1530 px · Home to reset");
+        assert_eq!((x, y), (1536.0 - 120.0, 960.0 - 24.0 - 24.0));
+    }
+
+    #[test]
+    fn wheel_picks_a_line() {
+        // Hovering a line: it takes the wheel, whichever direction.
+        assert_eq!(scroll_axis(Some(Axis::X), 0.0, 1.0), Some((Axis::X, 1.0)));
+        assert_eq!(scroll_axis(Some(Axis::Y), 2.0, 0.0), Some((Axis::Y, 2.0)));
+        // Else the vertical wheel moves the horizontal line, the horizontal wheel the other.
+        assert_eq!(scroll_axis(None, 0.0, -1.0), Some((Axis::Y, -1.0)));
+        assert_eq!(scroll_axis(None, 1.0, 0.0), Some((Axis::X, 1.0)));
+        assert_eq!(scroll_axis(None, 0.0, 0.0), None);
+        assert_eq!(scroll_axis(Some(Axis::Y), 0.0, 0.0), None);
+    }
+
+    #[test]
+    fn accessible_texts_are_filled() {
+        assert!(reference_description("DELL").contains("DELL"));
+        assert!(target_description("Built-in").contains("Built-in"));
+        assert_eq!(
+            line_state_text(Some(Line {
+                axis: Axis::Y,
+                value: 412
+            })),
+            "Guide line at y = 412 px. Press Enter to apply."
+        );
+        assert!(line_state_text(None).starts_with("No guide line"));
+        assert_eq!(
+            reference_state_text(768, 480),
+            "Reference lines at x = 768 px and y = 480 px."
+        );
     }
 
     #[test]
