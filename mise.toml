@@ -63,9 +63,12 @@ depends = ["config"]
 run = "dbus-run-session -- cargo test --all-features"
 
 [tasks."test:integration"]
-description = "Run the D-Bus tests against headless Mutter in the container (builds the image first: mise run headless:build)"
+description = "Run the D-Bus tests and the GTK widget tests against headless Mutter in the container (builds the image first: mise run headless:build)"
 depends = ["config", "headless:up"]
-run = "mise run headless:exec -- cargo test --all-features --test integration -- --ignored --test-threads=1"
+run = [
+  "mise run headless:exec -- cargo test --all-features --test integration -- --ignored --test-threads=1",
+  "mise run headless:exec -- cargo test --all-features --bin display-alignment -- --ignored",
+]
 
 [tasks.coverage]
 description = "Line coverage of the unit and mock tests (cargo-llvm-cov); layout/ must stay at 90 % or more"

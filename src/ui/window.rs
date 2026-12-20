@@ -535,15 +535,8 @@ impl DaWindow {
         let labels: Vec<String> = (0..model.displays().len())
             .map(|i| model.row_label(i))
             .collect();
-        let labels: Vec<&str> = labels.iter().map(String::as_str).collect();
-        let list = gtk::StringList::new(&labels);
-        for (row, selected) in [
-            (&*imp.target_row, model.target_index()),
-            (&*imp.reference_row, model.reference_index()),
-        ] {
-            row.set_model(Some(&list));
-            row.set_selected(selected.map_or(gtk::INVALID_LIST_POSITION, |i| i as u32));
-        }
+        sync_combo_row(&imp.target_row, &labels, model.target_index());
+        sync_combo_row(&imp.reference_row, &labels, model.reference_index());
 
         match model.info() {
             Some(text) => {
@@ -556,5 +549,77 @@ impl DaWindow {
 
         drop(model);
         imp.syncing.set(false);
+    }
+}
+
+/// Write the labels and the selection to a combo row, and touch only what differs.
+///
+/// A combo row notifies `selected` from inside the activation of its own pop-over list. To replace
+/// its model there, or to set a selection that is already set, makes GTK queue more
+/// notifications. They arrive after the `syncing` flag of the window is false again, and every
+/// one starts another sync: the window loops at 100 % CPU (the freeze when the reference was
+/// picked from the drop-down). A call with the state that the row already has changes nothing.
+fn sync_combo_row(row: &adw::ComboRow, labels: &[String], selected: Option<usize>) {
+    let up_to_date = row
+        .model()
+        .and_then(|model| model.downcast::<gtk::StringList>().ok())
+        .is_some_and(|list| {
+            list.n_items() as usize == labels.len()
+                && labels
+                    .iter()
+                    .enumerate()
+                    .all(|(i, label)| list.string(i as u32).as_deref() == Some(label.as_str()))
+        });
+    if !up_to_date {
+        let items: Vec<&str> = labels.iter().map(String::as_str).collect();
+        row.set_model(Some(&gtk::StringList::new(&items)));
+    }
+    let selected = selected.map_or(gtk::INVALID_LIST_POSITION, |i| i as u32);
+    if row.selected() != selected {
+        row.set_selected(selected);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Needs a display (GTK is initialized): run it in the headless container, never on a
+    /// desktop session: `mise run headless:exec -- cargo test --bin display-alignment -- --ignored`.
+    #[test]
+    #[ignore = "needs a display, see the doc comment"]
+    fn sync_combo_row_touches_only_what_changed() {
+        adw::init().expect("no display");
+        let labels: Vec<String> = ["1 · A", "2 · B", "3 · C"].map(String::from).to_vec();
+        let row = adw::ComboRow::new();
+        let notified = std::rc::Rc::new(Cell::new(0));
+        let models = std::rc::Rc::new(Cell::new(0));
+        row.connect_selected_notify({
+            let notified = notified.clone();
+            move |_| notified.set(notified.get() + 1)
+        });
+        row.connect_model_notify({
+            let models = models.clone();
+            move |_| models.set(models.get() + 1)
+        });
+
+        sync_combo_row(&row, &labels, Some(1));
+        assert_eq!(row.selected(), 1);
+        assert_eq!(models.get(), 1);
+        let (n, m) = (notified.get(), models.get());
+
+        // The same state again: no new model, no notification.
+        sync_combo_row(&row, &labels, Some(1));
+        assert_eq!((notified.get(), models.get()), (n, m));
+
+        // Another selection: the model stays, one notification.
+        sync_combo_row(&row, &labels, Some(2));
+        assert_eq!((row.selected(), models.get()), (2, m));
+        assert_eq!(notified.get(), n + 1);
+
+        // Other labels: the model is replaced.
+        sync_combo_row(&row, &labels[..2], Some(0));
+        assert_eq!((row.selected(), row.model().unwrap().n_items()), (0, 2));
+        assert_eq!(models.get(), m + 1);
     }
 }
