@@ -1,0 +1,76 @@
+# SPDX-License-Identifier: BSD-2-Clause
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  check:
+    name: Lint, test, validate
+    runs-on: ubuntu-24.04
+    container:
+      image: registry.fedoraproject.org/fedora-toolbox:44
+    steps:
+      - name: Install system packages
+        run: >
+          dnf install -y --setopt=install_weak_deps=False
+          gtk4-devel libadwaita-devel glib2-devel gcc git tar xz curl
+          dbus-daemon dbus-tools desktop-file-utils appstream
+          blueprint-compiler gettext
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - name: Mark the workspace as safe for git
+        run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - run: mise run lint
+      - run: mise run test
+      - run: mise run validate
+      - run: mise run sources:check
+
+  deny:
+    name: cargo-deny
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: EmbarkStudios/cargo-deny-action@bb119f768ea239e765aeaef5769558d4f21213aa # v2.1.5
+
+  flatpak:
+    name: Flatpak Devel (${{ matrix.arch }})
+    runs-on: ${{ matrix.runner }}
+    container:
+      image: ghcr.io/flathub-infra/flatpak-github-actions:gnome-51
+      options: --privileged
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x86_64
+            runner: ubuntu-24.04
+          - arch: aarch64
+            runner: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - name: Mark the workspace as safe for git
+        run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+      - uses: flatpak/flatpak-github-actions/flatpak-builder@79327416609af08178ad73b352877e51450790b3 # v6.8
+        with:
+          manifest-path: build-aux/me.dusansimic.DisplayAlignment.Devel.json
+          bundle: display-alignment-devel-${{ matrix.arch }}.flatpak
+          arch: ${{ matrix.arch }}
+          run-tests: true
+          cache-key: flatpak-${{ matrix.arch }}-${{ hashFiles('Cargo.lock') }}

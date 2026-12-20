@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-License-Identifier: BSD-2-Clause -->
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16">
+  <path d="M2 3h6v9H2zM9 5h5v7H9z" fill="none" stroke="#bebebe" stroke-width="1.5"/>
+  <path d="M1 8h14" stroke="#bebebe" stroke-width="1.5"/>
+</svg>

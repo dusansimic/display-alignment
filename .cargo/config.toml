@@ -1,0 +1,6 @@
+# SPDX-License-Identifier: BSD-2-Clause
+#
+# Default location of the Meson build dir, so plain `cargo test` / `cargo clippy`
+# find the generated src/config.rs. Meson overrides this variable for its own build.
+[env]
+DA_BUILD_DIR = { value = "_build", relative = true }

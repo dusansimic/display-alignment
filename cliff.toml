@@ -1,0 +1,48 @@
+# SPDX-License-Identifier: BSD-2-Clause
+# git-cliff configuration: https://git-cliff.org/docs/configuration
+# Release notes come from Conventional Commits between v* tags.
+
+[changelog]
+header = "# Changelog\n"
+body = """
+{% if version %}\
+## {{ version | trim_start_matches(pat="v") }} - {{ timestamp | date(format="%Y-%m-%d") }}
+{% else %}\
+## Unreleased
+{% endif %}\
+{% for group, commits in commits | group_by(attribute="group") %}
+### {{ group | striptags | trim | upper_first }}
+{% for commit in commits %}\
+- {% if commit.scope %}**{{ commit.scope }}**: {% endif %}\
+{{ commit.message | upper_first }}\
+{% if commit.breaking %} **(breaking)**{% endif %}
+{% endfor %}\
+{% endfor %}
+"""
+footer = ""
+trim = true
+
+[git]
+conventional_commits = true
+filter_unconventional = true
+split_commits = false
+protect_breaking_commits = true
+filter_commits = false
+topo_order = false
+sort_commits = "oldest"
+tag_pattern = "^v(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$"
+commit_parsers = [
+  { message = "^feat", group = "Features" },
+  { message = "^fix", group = "Bug fixes" },
+  { message = "^perf", group = "Performance" },
+  { message = "^refactor", group = "Refactoring" },
+  { message = "^docs", group = "Documentation" },
+  { message = "^(build|ci|chore|test|style)", skip = true },
+]
+
+[bump]
+# feat -> MINOR, fix -> PATCH. While the major version is 0, breaking changes
+# bump MINOR (not MAJOR).
+features_always_bump_minor = true
+breaking_always_bump_major = false
+initial_tag = "v0.1.0"

@@ -1,0 +1,57 @@
+{
+  "id": "me.dusansimic.DisplayAlignment.Devel",
+  "runtime": "org.gnome.Platform",
+  "runtime-version": "51",
+  "sdk": "org.gnome.Sdk",
+  "sdk-extensions": ["org.freedesktop.Sdk.Extension.rust-stable"],
+  "command": "display-alignment",
+  "finish-args": [
+    "--socket=wayland",
+    "--device=dri",
+    "--talk-name=org.gnome.Mutter.DisplayConfig"
+  ],
+  "build-options": {
+    "append-path": "/usr/lib/sdk/rust-stable/bin",
+    "env": {
+      "CARGO_HOME": "/run/build/display-alignment/cargo",
+      "CARGO_NET_OFFLINE": "true",
+      "RUST_BACKTRACE": "1"
+    }
+  },
+  "cleanup": ["/include", "/lib/pkgconfig", "/share/doc", "/share/man"],
+  "modules": [
+    {
+      "name": "blueprint-compiler",
+      "buildsystem": "meson",
+      "cleanup": ["*"],
+      "sources": [
+        {
+          "type": "git",
+          "url": "https://gitlab.gnome.org/GNOME/blueprint-compiler.git",
+          "tag": "v0.22.2",
+          "commit": "ed35ac74de0c1bb1f5e852410b97edd1f08904c9"
+        }
+      ]
+    },
+    {
+      "name": "display-alignment",
+      "buildsystem": "meson",
+      "config-opts": ["-Dprofile=development"],
+      "sources": [
+        {
+          "type": "dir",
+          "path": "..",
+          "skip": [
+            "_build",
+            "_flatpak",
+            "_dist",
+            "target",
+            ".flatpak-builder",
+            "spike"
+          ]
+        },
+        "cargo-sources.json"
+      ]
+    }
+  ]
+}

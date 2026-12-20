@@ -1,0 +1,8 @@
+# SPDX-License-Identifier: BSD-2-Clause
+option(
+  'profile',
+  type: 'combo',
+  choices: ['default', 'development'],
+  value: 'default',
+  description: 'Build profile: development uses the .Devel application ID and the "devel" window style',
+)

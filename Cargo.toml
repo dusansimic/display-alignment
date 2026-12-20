@@ -1,0 +1,27 @@
+# SPDX-License-Identifier: BSD-2-Clause
+#
+# The version is intentionally fixed: the real version comes from the git tag
+# (Meson vcs_tag() in src/meson.build). The crate is never published.
+[package]
+name = "display-alignment"
+version = "0.0.0"
+edition = "2024"
+rust-version = "1.92"
+license = "BSD-2-Clause"
+publish = false
+description = "Align monitor positions through the GNOME Mutter display API"
+
+# spike/ is the throwaway P0 crate with its own lockfile.
+[workspace]
+exclude = ["spike"]
+
+[dependencies]
+adw = { package = "libadwaita", version = "0.9", features = ["v1_8"] }
+gettext-rs = { version = "0.9", features = ["gettext-system"] }
+gtk = { package = "gtk4", version = "0.11", features = ["v4_10"] }
+
+[lints.rust]
+unsafe_op_in_unsafe_fn = "warn"
+
+[lints.clippy]
+all = { level = "warn", priority = -1 }

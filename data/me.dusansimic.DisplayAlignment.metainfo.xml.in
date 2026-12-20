@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-License-Identifier: BSD-2-Clause -->
+<component type="desktop-application">
+  <id>@APP_ID@</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>BSD-2-Clause</project_license>
+  <name>Display Alignment</name>
+  <summary>Align monitor positions</summary>
+  <developer id="me.dusansimic">
+    <name>Dušan Simić</name>
+  </developer>
+  <description>
+    <p>Display Alignment helps you line up the screens of a multi-monitor setup. Show a guide line on the reference display, move it across the gap to the other display, and click once to apply the position.</p>
+  </description>
+  <launchable type="desktop-id">@APP_ID@.desktop</launchable>
+  <translation type="gettext">@GETTEXT_PACKAGE@</translation>
+  <url type="homepage">https://github.com/dusansimic/display-alignment</url>
+  <url type="bugtracker">https://github.com/dusansimic/display-alignment/issues</url>
+  <content_rating type="oars-1.1"/>
+  <requires>
+    <display_length compare="ge">360</display_length>
+  </requires>
+  <supports>
+    <control>pointing</control>
+    <control>keyboard</control>
+  </supports>
+  <!-- RELEASES -->
+</component>

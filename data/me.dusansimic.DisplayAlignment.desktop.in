@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: BSD-2-Clause
+[Desktop Entry]
+Name=Display Alignment
+Comment=Align monitor positions
+Type=Application
+Exec=@BINARY@
+Icon=@APP_ID@
+Terminal=false
+StartupNotify=true
+Categories=GNOME;GTK;Settings;HardwareSettings;
+Keywords=display;monitor;screen;align;layout;position;

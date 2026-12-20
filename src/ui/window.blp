@@ -1,0 +1,20 @@
+// SPDX-License-Identifier: BSD-2-Clause
+using Gtk 4.0;
+using Adw 1;
+
+template $DaWindow: Adw.ApplicationWindow {
+  title: _("Display Alignment");
+  default-width: 720;
+  default-height: 520;
+
+  content: Adw.ToolbarView {
+    [top]
+    Adw.HeaderBar {}
+
+    content: Adw.StatusPage {
+      icon-name: "video-display-symbolic";
+      title: _("Display Alignment");
+      description: _("Align your monitors with a single click.");
+    };
+  };
+}

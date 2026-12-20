@@ -1,10 +1,100 @@
-# Display Alignment — development environment (P0 spike stage)
+# Display Alignment — development environment
 [tools]
 rust = { version = "stable", components = "rustfmt,clippy,rust-analyzer" }
+"pypi:meson" = "latest"
+ninja = "latest"
+uv = "latest"
+"aqua:EmbarkStudios/cargo-deny" = "latest"
+"aqua:orhun/git-cliff" = "latest"
+"aqua:rhysd/actionlint" = "latest"
+# blueprint-compiler, gtk4-devel, libadwaita-devel, glib2-devel, appstream and
+# desktop-file-utils come from the system packages; the Flatpak pins its own blueprint-compiler.
 
 [env]
+_.path = ["{{config_root}}/_build/src"]
+BUILD_DIR = "{{config_root}}/_build"   # per worktree, no collisions
 APP_ID = "me.dusansimic.DisplayAlignment"
 # Per-worktree id, used to name containers and VMs so worktrees do not collide.
 DA_WORKTREE_ID = "{{ config_root | hash(len=8) }}"
 # Leave 2 of 12 host threads free.
 CARGO_BUILD_JOBS = "8"
+# Plain cargo commands find the generated config.rs here (see .cargo/config.toml).
+DA_BUILD_DIR = "{{config_root}}/_build"
+
+[tasks.setup]
+description = "Configure the Meson build dir (development profile)"
+run = '''
+if [ -f "$BUILD_DIR/build.ninja" ]; then
+  meson setup --reconfigure "$BUILD_DIR" -Dprofile=development
+else
+  meson setup "$BUILD_DIR" -Dprofile=development
+fi
+'''
+
+[tasks.build]
+description = "Build the app with Meson + Cargo"
+depends = ["setup"]
+run = "meson compile -C $BUILD_DIR"
+
+[tasks.dev]
+description = "Run the development build (uninstalled)"
+depends = ["build"]
+run = "$BUILD_DIR/src/display-alignment"
+
+[tasks.config]
+description = "Generate src/config.rs (needed by cargo test / clippy)"
+depends = ["setup"]
+run = "meson compile -C $BUILD_DIR src/config.rs"
+hide = true
+
+[tasks.test]
+description = "Run unit tests inside a private D-Bus session"
+depends = ["config"]
+run = "dbus-run-session -- cargo test --all-features"
+
+[tasks.lint]
+description = "rustfmt, clippy and blueprint formatting checks"
+depends = ["config"]
+run = [
+  "cargo fmt --check",
+  "cargo clippy --all-targets --all-features -- -D warnings",
+  "bash build-aux/check-blueprint-format.sh",
+]
+
+[tasks.validate]
+description = "Validate the metainfo and desktop files"
+depends = ["setup"]
+run = [
+  "meson compile -C $BUILD_DIR metainfo desktop",
+  "appstreamcli validate --no-net $BUILD_DIR/data/*.metainfo.xml",
+  "desktop-file-validate $BUILD_DIR/data/*.desktop",
+]
+
+[tasks.deny]
+description = "Check licenses, advisories and banned crates"
+run = "cargo deny check"
+
+[tasks."sources:gen"]
+description = "Generate Flatpak cargo sources from Cargo.lock"
+run = "uv run https://raw.githubusercontent.com/flatpak/flatpak-builder-tools/9d86d336a39b9af38b86f114b6ce5820fe260f91/cargo/flatpak-cargo-generator.py Cargo.lock -o build-aux/cargo-sources.json"
+
+[tasks."sources:check"]
+description = "Fail when build-aux/cargo-sources.json is out of date"
+depends = ["sources:gen"]
+run = "git diff --exit-code build-aux/cargo-sources.json"
+
+[tasks.flatpak]
+description = "Build and install the Devel Flatpak (user installation)"
+run = "flatpak-builder --user --install --force-clean --jobs=6 --state-dir=_flatpak/state --install-deps-from=flathub _flatpak/build build-aux/$APP_ID.Devel.json"
+
+[tasks.bundle]
+description = "Export the Devel Flatpak as a single-file bundle"
+depends = ["flatpak"]
+run = '''
+mkdir -p _dist
+flatpak build-bundle ~/.local/share/flatpak/repo "_dist/$APP_ID.Devel.flatpak" "$APP_ID.Devel"
+'''
+
+[tasks.tag]
+description = "Create the next annotated release tag from Conventional Commits (never pushes)"
+run = "bash scripts/tag.sh"

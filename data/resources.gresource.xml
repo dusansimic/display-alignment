@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-License-Identifier: BSD-2-Clause -->
+<gresources>
+  <gresource prefix="/me/dusansimic/DisplayAlignment">
+    <file alias="ui/window.ui">window.ui</file>
+  </gresource>
+</gresources>
