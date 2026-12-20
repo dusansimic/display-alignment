@@ -45,9 +45,10 @@
             "_build",
             "_flatpak",
             "_dist",
+            "_tools",
             "target",
             ".flatpak-builder",
-            "spike"
+            "spike/target"
           ]
         },
         "cargo-sources.json"

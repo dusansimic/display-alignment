@@ -14,7 +14,7 @@ uv = "latest"
 
 [env]
 _.path = ["{{config_root}}/_tools/bin", "{{config_root}}/_build/src"]
-# Single blueprint-compiler pin: keep in sync with build-aux/me.dusansimic.DisplayAlignment.Devel.json.
+# Single blueprint-compiler pin: keep in sync with the three manifests in build-aux/ (checked by `mise run lint`).
 BLUEPRINT_COMPILER_VERSION = "0.22.2"
 BLUEPRINT_COMPILER_COMMIT = "ed35ac74de0c1bb1f5e852410b97edd1f08904c9"
 BUILD_DIR = "{{config_root}}/_build"   # per worktree, no collisions
@@ -112,6 +112,14 @@ run = "git diff --exit-code build-aux/cargo-sources.json"
 [tasks.flatpak]
 description = "Build and install the Devel Flatpak (user installation)"
 run = "flatpak-builder --user --install --force-clean --jobs=6 --state-dir=_flatpak/state --install-deps-from=flathub _flatpak/build build-aux/$APP_ID.Devel.json"
+
+[tasks."flatpak:release"]
+description = "Build the release Flatpak (non-Devel id) into _flatpak/release-build; use RELEASE_INSTALL=1 to also install it"
+run = "flatpak-builder --user --force-clean --jobs=6 --state-dir=_flatpak/state --install-deps-from=flathub ${RELEASE_INSTALL:+--install} _flatpak/release-build build-aux/$APP_ID.json"
+
+[tasks."flatpak:flathub"]
+description = "Build the Flathub-style manifest (git source). Edit tag/commit/url in the manifest copy first; see docs/flathub.md"
+run = "flatpak-builder --user --force-clean --jobs=6 --state-dir=_flatpak/state --install-deps-from=flathub _flatpak/flathub-build build-aux/flathub/$APP_ID.json"
 
 [tasks.bundle]
 description = "Export the Devel Flatpak as a single-file bundle"

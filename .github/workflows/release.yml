@@ -1,0 +1,185 @@
+# SPDX-License-Identifier: BSD-2-Clause
+# A pushed annotated tag makes a release. This workflow never pushes commits or tags.
+# Only the `publish` job has write access (contents: write).
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  guard:
+    name: Tag guard
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    outputs:
+      version: ${{ steps.guard.outputs.version }}
+      prerelease: ${{ steps.guard.outputs.prerelease }}
+      previous: ${{ steps.guard.outputs.previous }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - name: Fetch the tag object and main
+        # A checkout can turn an annotated tag into a lightweight one. Fetch the real tag object.
+        run: |
+          git fetch --force origin "refs/tags/${GITHUB_REF_NAME}:refs/tags/${GITHUB_REF_NAME}"
+          git fetch --force origin "+refs/heads/main:refs/remotes/origin/main"
+      - name: Check the tag
+        id: guard
+        run: bash scripts/release-guard.sh "$GITHUB_REF_NAME"
+
+  ci:
+    name: CI
+    needs: guard
+    permissions:
+      contents: read
+    uses: ./.github/workflows/ci.yml
+
+  flatpak:
+    name: Flatpak release (${{ matrix.arch }})
+    needs: guard
+    runs-on: ${{ matrix.runner }}
+    permissions:
+      contents: read
+    container:
+      image: ghcr.io/flathub-infra/flatpak-github-actions:gnome-51
+      options: --privileged
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x86_64
+            runner: ubuntu-24.04
+          - arch: aarch64
+            runner: ubuntu-24.04-arm
+    env:
+      VERSION: ${{ needs.guard.outputs.version }}
+      BUNDLE: display-alignment-${{ needs.guard.outputs.version }}-${{ matrix.arch }}.flatpak
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - name: Mark the workspace as safe for git
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          git fetch --force origin "refs/tags/${GITHUB_REF_NAME}:refs/tags/${GITHUB_REF_NAME}"
+      - uses: flatpak/flatpak-github-actions/flatpak-builder@79327416609af08178ad73b352877e51450790b3 # v6.8
+        with:
+          manifest-path: build-aux/me.dusansimic.DisplayAlignment.json
+          bundle: ${{ env.BUNDLE }}
+          arch: ${{ matrix.arch }}
+          cache-key: flatpak-release-${{ matrix.arch }}-${{ hashFiles('Cargo.lock') }}
+          artifact-name: bundle-${{ matrix.arch }}
+      - name: Smoke check, the app reports the tag version
+        run: |
+          flatpak install --user --noninteractive --bundle "$BUNDLE"
+          got="$(flatpak run --command=display-alignment me.dusansimic.DisplayAlignment --version)"
+          echo "$got"
+          test "$got" = "display-alignment $VERSION"
+
+  notes:
+    name: Release notes
+    needs: guard
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - name: Fetch the tag object
+        run: git fetch --force origin "refs/tags/${GITHUB_REF_NAME}:refs/tags/${GITHUB_REF_NAME}"
+      - name: Pick the commit range
+        id: range
+        env:
+          PREVIOUS: ${{ needs.guard.outputs.previous }}
+        # Since the last stable tag. A release candidate lists everything since the last stable tag too.
+        run: |
+          if [ -n "$PREVIOUS" ]; then
+            echo "range=${PREVIOUS}..${GITHUB_REF_NAME}" >> "$GITHUB_OUTPUT"
+          else
+            echo "range=" >> "$GITHUB_OUTPUT"  # first release: the whole history
+          fi
+      - name: Changelog from Conventional Commits
+        uses: orhun/git-cliff-action@a9a95522b26fe6403f7bb24031f21fb573d0f5ff # v4.9.1
+        with:
+          config: cliff.toml
+          args: --strip header --tag ${{ github.ref_name }} ${{ steps.range.outputs.range }}
+        env:
+          OUTPUT: CHANGES.md
+      - name: Compose the release text
+        env:
+          PRERELEASE: ${{ needs.guard.outputs.prerelease }}
+        run: |
+          {
+            if [ "$PRERELEASE" = true ]; then
+              echo "> Release candidate. Not for general use. It is not published on Flathub."
+              echo
+            fi
+            git tag -l --format='%(contents)' "$GITHUB_REF_NAME"
+            echo
+            echo "## Changes"
+            echo
+            cat CHANGES.md
+            echo
+            echo "## Install"
+            echo
+            echo "Download the bundle for your CPU, then run: \`flatpak install --user ./display-alignment-<version>-<arch>.flatpak\`."
+            echo "Check the download with \`sha256sum -c SHA256SUMS --ignore-missing\`."
+          } > RELEASE_NOTES.md
+          cat RELEASE_NOTES.md
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: release-notes
+          path: RELEASE_NOTES.md
+
+  publish:
+    name: Publish GitHub Release
+    needs: [guard, ci, flatpak, notes]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write # The only job that can write: it creates the Release and uploads the files.
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      GH_REPO: ${{ github.repository }}
+      VERSION: ${{ needs.guard.outputs.version }}
+      PRERELEASE: ${{ needs.guard.outputs.prerelease }}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: bundle-*
+          merge-multiple: true
+          path: dist
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-notes
+          path: notes
+      - name: Checksums
+        working-directory: dist
+        run: |
+          ls -l
+          test "$(ls -1 ./*.flatpak | wc -l)" -eq 2
+          sha256sum ./*.flatpak | sed 's# \./# #' > SHA256SUMS
+          cat SHA256SUMS
+      - name: Create the release
+        run: |
+          flags=()
+          if [ "$PRERELEASE" = true ]; then
+            flags+=(--prerelease --latest=false)
+          else
+            flags+=(--latest)
+          fi
+          gh release create "$GITHUB_REF_NAME" dist/*.flatpak dist/SHA256SUMS \
+            --verify-tag \
+            --title "Display Alignment $VERSION" \
+            --notes-file notes/RELEASE_NOTES.md \
+            "${flags[@]}"
