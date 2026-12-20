@@ -32,7 +32,7 @@ The "Phase" column tells when a test can run. A test is "not yet" until that pha
 | --- | --- | --- |
 | B1 | Look at the layout preview. | It shows 3 displays in the same order and at the same positions as GNOME Settings > Displays. |
 | B2 | Click a display in the preview. | It becomes the display to align (target). |
-| B3 | Select the reference display. | You cannot select the target as the reference. |
+| B3 | Select the reference display in the drop-down. Then select the same display as target and as reference. | The preview shows the reference in blue. If both drop-downs show the same display, the banner says to select two different displays and "Start Alignment" is disabled. Clicking the reference display in the preview swaps the two instead. |
 | B4 | Disconnect one external display while the window is open. | The preview updates. Nothing crashes. |
 | B5 | Connect it again. | The preview updates. The connector name can change (for example DP-7 to DP-8). The app still works. |
 

@@ -3,15 +3,15 @@
 # --- Blueprint UI files -> GtkBuilder XML --------------------------------------
 blueprint_compiler = find_program('blueprint-compiler')
 
-blueprints = custom_target(
-  'blueprints',
+# One target per file with a real output file, so Ninja sees when a .blp file changes.
+# (An output of '.' is a directory whose mtime does not change when a file in it is rewritten.)
+window_ui = custom_target(
+  'window-ui',
   input: files('../src/ui/window.blp'),
-  output: '.',
-  command: [
-    blueprint_compiler, 'batch-compile',
-    '@OUTPUT@', '@CURRENT_SOURCE_DIR@/../src/ui', '@INPUT@',
-  ],
+  output: 'window.ui',
+  command: [blueprint_compiler, 'compile', '--output', '@OUTPUT@', '@INPUT@'],
 )
+blueprints = [window_ui]
 
 # --- gresource --------------------------------------------------------------------
 resources = gnome.compile_resources(
