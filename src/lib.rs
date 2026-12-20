@@ -4,6 +4,7 @@
 //! The GTK UI lives in the binary crate (`main.rs`). Everything here has no GTK dependency, so
 //! it can be tested on its own, against a mock D-Bus server or against headless Mutter.
 
+pub mod apply;
 pub mod cli;
 pub mod dbus;
 pub mod guides;

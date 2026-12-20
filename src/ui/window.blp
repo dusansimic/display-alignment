@@ -24,6 +24,13 @@ template $DaWindow: Adw.ApplicationWindow {
         revealed: false;
       }
 
+      [top]
+      Adw.Banner error_banner {
+        revealed: false;
+        button-label: _("Dismiss");
+        button-clicked => $on_error_dismissed() swapped;
+      }
+
       content: Stack stack {
         transition-type: crossfade;
 
@@ -51,6 +58,23 @@ template $DaWindow: Adw.ApplicationWindow {
                   styles [
                     "card",
                   ]
+                }
+
+                Adw.PreferencesGroup result_group {
+                  visible: false;
+
+                  Adw.ActionRow result_row {
+                    title: _("Last change");
+                    subtitle-lines: 0;
+                    use-markup: false;
+
+                    [suffix]
+                    Button undo_button {
+                      label: _("Undo");
+                      valign: center;
+                      clicked => $on_undo_clicked() swapped;
+                    }
+                  }
                 }
 
                 Adw.PreferencesGroup {

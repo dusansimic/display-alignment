@@ -49,7 +49,7 @@ The "Phase" column tells when a test can run. A test is "not yet" until that pha
 | C7 | Press Esc. | All overlays close. The layout does not change (compare with `mise run dump`). |
 | C8 | Start the alignment with the pointer already on the target display. | The overlays work at once, with no need to move the pointer first. |
 
-Before P5, a click or Enter on the target overlay only closes the overlays and shows a message with the captured values (for example `Guide line captured: y = 412 px (reference line at 480 px)`). It does not change the layout. Arrow keys also work when the pointer is on the reference display, and the mouse wheel moves the line by 1 px (10 px with Shift).
+A click or Enter on the target overlay closes the overlays and applies the change (group D). Arrow keys also work when the pointer is on the reference display, and the mouse wheel moves the line by 1 px (10 px with Shift).
 
 Debug builds (`Devel` profile) accept `DA_START_ALIGNMENT=<target>,<reference>` (connector names, for example `Meta-1,Meta-2`). The overlays then open right after the first state load, without a click on "Start Alignment". The headless checks use it. Never use it on a live session without being ready to press Esc.
 
@@ -57,12 +57,12 @@ Debug builds (`Devel` profile) accept `DA_START_ALIGNMENT=<target>,<reference>` 
 
 | ID | Step | Expected result |
 | --- | --- | --- |
-| D1 | Put the guide line where it meets the reference line on the other display, then click. | The overlays close. The displays move. The "Keep these display settings?" dialog shows on the display under the pointer. |
+| D1 | Put the guide line where it meets the reference line on the other display, then click. | The overlays close. The displays move. The toast "Displays aligned" shows, and the row "Last change" shows the old and new position with an Undo button. The "Keep these display settings?" dialog shows on the display under the pointer. |
 | D2 | Click "Keep Changes". | The new layout stays. |
 | D3 | Log out and log in again. | The new layout is still there. |
-| D4 | Do D1 again, then click "Revert Settings". | The old layout comes back. |
-| D5 | Do D1 again, then wait 20 s without a click. | The old layout comes back. |
-| D6 | After D2, use the app's Undo. | The old layout comes back, with the same dialog. |
+| D4 | Do D1 again, then click "Revert Settings". | The old layout comes back. The window updates: the row says "Change was reverted" and Undo is gone. |
+| D5 | Do D1 again, then wait 20 s without a click. | The old layout comes back. The row says "Change was reverted" and Undo is gone. |
+| D6 | After D2, use the app's Undo. | The old layout comes back, with the same dialog. The row goes and the toast "Previous layout restored" shows. |
 | D7 | Physical check: drag a window slowly across the border between the 2 displays at the height that you aligned. | The window edge does not jump up or down at the border. |
 | D8 | Do the same check far above or below that height. | A small jump is acceptable, because the displays have different pixel density. |
 

@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: BSD-2-Clause
 data/me.dusansimic.DisplayAlignment.desktop.in
 data/me.dusansimic.DisplayAlignment.metainfo.xml.in
+src/apply.rs
 src/guides.rs
 src/session.rs
 src/ui/layout_preview.rs

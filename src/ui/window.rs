@@ -12,19 +12,19 @@ use gettextrs::gettext;
 use gtk::{gio, glib};
 
 use display_alignment::{
+    apply::{self, ApplyError, ChangeStatus, LastChange},
     dbus::{
         State,
         display_config::{self, DisplayConfigProxy},
         read_state,
     },
-    layout::{Axis, Capture},
     viewmodel::{Screen, WindowModel},
 };
 
 use super::DaLayoutPreview;
 use crate::{
     config,
-    session::{self, Outcome},
+    session::{self, Captured, Outcome},
 };
 
 /// Debug builds only: `DA_START_ALIGNMENT=<target>,<reference>` (connector names) opens the
@@ -36,18 +36,6 @@ fn debug_autostart() -> Option<(String, String)> {
     let value = std::env::var("DA_START_ALIGNMENT").ok()?;
     let (target, reference) = value.split_once(',')?;
     Some((target.trim().to_owned(), reference.trim().to_owned()))
-}
-
-/// What the toast says about a capture, until P5 applies it.
-fn capture_text(capture: Capture) -> String {
-    let axis = match capture.axis {
-        Axis::X => "x",
-        Axis::Y => "y",
-    };
-    gettext("Guide line captured: {axis} = {value} px (reference line at {reference} px).")
-        .replace("{axis}", axis)
-        .replace("{value}", &capture.target_pos.to_string())
-        .replace("{reference}", &capture.reference_pos.to_string())
 }
 
 mod imp {
@@ -62,6 +50,14 @@ mod imp {
         pub refresh_button: TemplateChild<gtk::Button>,
         #[template_child]
         pub locked_banner: TemplateChild<adw::Banner>,
+        #[template_child]
+        pub error_banner: TemplateChild<adw::Banner>,
+        #[template_child]
+        pub result_group: TemplateChild<adw::PreferencesGroup>,
+        #[template_child]
+        pub result_row: TemplateChild<adw::ActionRow>,
+        #[template_child]
+        pub undo_button: TemplateChild<gtk::Button>,
         #[template_child]
         pub stack: TemplateChild<gtk::Stack>,
         #[template_child]
@@ -90,6 +86,8 @@ mod imp {
         pub watcher: RefCell<Option<glib::JoinHandle<()>>>,
         /// `DA_START_ALIGNMENT` (debug builds): start once after the first state load.
         pub autostart: RefCell<Option<(String, String)>>,
+        /// The change that was applied last, for the result row and Undo.
+        pub last_change: RefCell<Option<LastChange>>,
     }
 
     #[glib::object_subclass]
@@ -114,6 +112,16 @@ mod imp {
         #[template_callback]
         fn on_refresh_clicked(&self) {
             self.obj().reload();
+        }
+
+        #[template_callback]
+        fn on_error_dismissed(&self) {
+            self.error_banner.set_revealed(false);
+        }
+
+        #[template_callback]
+        fn on_undo_clicked(&self) {
+            self.obj().undo_last_change();
         }
 
         #[template_callback]
@@ -243,6 +251,9 @@ impl DaWindow {
                     .borrow_mut()
                     .apply(result.as_ref().map_err(String::as_str));
                 win.sync();
+                if let Ok(state) = &result {
+                    win.refresh_last_change(state);
+                }
                 // Debug only: start the alignment that `DA_START_ALIGNMENT` asked for.
                 if let Some((target, reference)) = imp.autostart.take()
                     && imp.model.borrow().screen() == &Screen::Ready
@@ -253,26 +264,139 @@ impl DaWindow {
         ));
     }
 
-    /// Open the overlays. P4 only shows what the session returned; P5 aligns and applies.
+    /// Open the overlays. A capture goes to [`Self::apply_capture`].
     fn start_alignment(&self, target: &str, reference: &str) {
+        self.imp().error_banner.set_revealed(false);
         let win = self.clone();
         session::start_alignment(self, target, reference, move |outcome| match outcome {
-            Outcome::Captured(capture) => {
-                glib::g_message!("display-alignment", "alignment captured: {capture:?}");
-                win.toast(&capture_text(capture));
+            Outcome::Captured(captured) => {
+                tracing::info!(capture = ?captured.capture, "alignment captured");
+                win.apply_capture(captured);
             }
             Outcome::Cancelled(reason) => {
-                glib::g_message!("display-alignment", "alignment cancelled: {reason:?}");
+                tracing::info!(?reason, "alignment cancelled");
                 if let Some(text) = reason.message() {
-                    win.toast(&text);
+                    win.show_error(&text);
                 }
             }
         });
     }
 
+    /// Align, verify and apply (persistent: GNOME Shell asks "Keep these display settings?").
+    fn apply_capture(&self, captured: Captured) {
+        let Some(proxy) = self.proxy() else {
+            self.show_error(
+                &ApplyError::Failed("no connection to the display service".into()).message(),
+            );
+            return;
+        };
+        self.set_sensitive(false);
+        let win = self.clone();
+        glib::spawn_future_local(async move {
+            let Captured {
+                capture,
+                state,
+                target,
+                reference,
+            } = captured;
+            let result = apply::align_and_apply(&proxy, &state, &target, &reference, capture).await;
+            win.set_sensitive(true);
+            match result {
+                Ok(change) => {
+                    win.imp().last_change.replace(Some(change));
+                    win.show_last_change(ChangeStatus::Applied);
+                    win.toast_aligned();
+                }
+                Err(error) => {
+                    tracing::warn!(?error, "alignment not applied");
+                    win.show_error(&error.message());
+                }
+            }
+        });
+    }
+
+    /// Restore the layout from before the last change (verify first, then persistent).
+    fn undo_last_change(&self) {
+        let (Some(proxy), Some(change)) = (self.proxy(), self.imp().last_change.borrow().clone())
+        else {
+            return;
+        };
+        self.set_sensitive(false);
+        let win = self.clone();
+        glib::spawn_future_local(async move {
+            let result = apply::undo(&proxy, &change).await;
+            win.set_sensitive(true);
+            match result {
+                Ok(()) => {
+                    win.imp().last_change.replace(None);
+                    win.show_last_change(ChangeStatus::Changed);
+                    win.toast(&gettext("Previous layout restored"));
+                }
+                Err(error) => {
+                    tracing::warn!(?error, "undo failed");
+                    win.show_error(&error.message());
+                    // The layout is not the applied one any more: the row must tell the truth.
+                    win.reload();
+                }
+            }
+        });
+    }
+
+    /// Compare the new state with the last change: it can be reverted by the Shell dialog.
+    fn refresh_last_change(&self, state: &State) {
+        let status = self
+            .imp()
+            .last_change
+            .borrow()
+            .as_ref()
+            .map(|change| change.status(state));
+        match status {
+            Some(ChangeStatus::Changed) => {
+                self.imp().last_change.replace(None);
+                self.show_last_change(ChangeStatus::Changed);
+            }
+            Some(status) => self.show_last_change(status),
+            None => {}
+        }
+    }
+
+    /// Show or hide the result row. Undo is only for an applied change.
+    fn show_last_change(&self, status: ChangeStatus) {
+        let imp = self.imp();
+        let text = imp
+            .last_change
+            .borrow()
+            .as_ref()
+            .and_then(|change| change.row_text(status));
+        imp.result_group.set_visible(text.is_some());
+        imp.result_row.set_subtitle(&text.unwrap_or_default());
+        imp.undo_button.set_visible(status == ChangeStatus::Applied);
+    }
+
+    fn show_error(&self, text: &str) {
+        let banner = &self.imp().error_banner;
+        banner.set_title(text);
+        banner.set_revealed(true);
+    }
+
     fn toast(&self, text: &str) {
         let toast = adw::Toast::new(text);
         toast.set_timeout(6);
+        self.imp().toast_overlay.add_toast(toast);
+    }
+
+    /// "Displays aligned", with a button that goes back to the selection.
+    fn toast_aligned(&self) {
+        let toast = adw::Toast::new(&gettext("Displays aligned"));
+        toast.set_button_label(Some(&gettext("Align Another")));
+        toast.set_timeout(10);
+        toast.connect_button_clicked(glib::clone!(
+            #[weak(rename_to = win)]
+            self,
+            move |_| {
+                win.imp().target_row.grab_focus();
+            }
+        ));
         self.imp().toast_overlay.add_toast(toast);
     }
 

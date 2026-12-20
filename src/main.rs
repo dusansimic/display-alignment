@@ -22,6 +22,7 @@ use display_alignment::{
 };
 
 fn main() -> glib::ExitCode {
+    init_logging();
     // Debug command without a window: it needs no GTK, only the glib main context.
     let args: Vec<String> = std::env::args().collect();
     if args.get(1).map(String::as_str) == Some(cli::FLAG) {
@@ -80,4 +81,26 @@ fn dry_run_align(args: &[String]) -> glib::ExitCode {
             glib::ExitCode::FAILURE
         }
     }
+}
+
+/// Log with `tracing`. `RUST_LOG` sets the filter (for example `RUST_LOG=display_alignment=debug`).
+/// Without it, `G_MESSAGES_DEBUG` (`all` or `display-alignment`) turns on debug output like it
+/// does for GLib messages; otherwise only warnings and above show.
+fn init_logging() {
+    use tracing_subscriber::EnvFilter;
+    let default = match std::env::var("G_MESSAGES_DEBUG") {
+        Ok(domains)
+            if domains
+                .split_whitespace()
+                .any(|d| d == "all" || d == "display-alignment") =>
+        {
+            "display_alignment=debug,warn"
+        }
+        _ => "warn",
+    };
+    let filter = EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new(default));
+    tracing_subscriber::fmt()
+        .with_env_filter(filter)
+        .with_writer(std::io::stderr)
+        .init();
 }

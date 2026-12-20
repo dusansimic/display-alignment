@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: BSD-2-Clause
-//! Alignment session: opens the two overlays, collects the guide line and hands a [`Capture`] to
-//! the caller. It never changes the layout. P5 adds the align, verify and apply steps behind
-//! the capture.
+//! Alignment session: opens the two overlays, collects the guide line and hands it, with the
+//! state that it started from, to the caller. It never changes the layout: the apply flow is in
+//! `display_alignment::apply`.
 //!
 //! States: overlays shown, then `Captured` (click or Enter), or `Cancelled` (Esc, displays
 //! changed, an overlay that is not on its display, an overlay closed by the compositor).
@@ -15,6 +15,7 @@ use gettextrs::gettext;
 use gtk::{gdk, glib, prelude::*};
 
 use display_alignment::{
+    apply::displays_changed_text,
     dbus::{State, read_state},
     guides::{self, TargetGuide},
     layout::{Axis, Capture, relation},
@@ -44,9 +45,7 @@ impl CancelReason {
     pub fn message(&self) -> Option<String> {
         match self {
             Self::User => None,
-            Self::DisplaysChanged => Some(gettext(
-                "Displays changed. A display was connected or removed. The alignment was cancelled.",
-            )),
+            Self::DisplaysChanged => Some(displays_changed_text()),
             Self::Overlay { display } => Some(fill(
                 gettext("Could not show the overlay on {display}. The alignment was cancelled."),
                 &[("display", display)],
@@ -60,12 +59,24 @@ impl CancelReason {
 }
 
 /// The result of a session.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone)]
 pub enum Outcome {
-    /// The user clicked or pressed Enter. Both positions are in layout coordinates, ready for
-    /// `layout::align()`.
-    Captured(Capture),
+    /// The user clicked or pressed Enter.
+    Captured(Captured),
     Cancelled(CancelReason),
+}
+
+/// A guide line, with what is needed to apply it.
+#[derive(Debug, Clone)]
+pub struct Captured {
+    /// Both positions are in layout coordinates, ready for `layout::align()`.
+    pub capture: Capture,
+    /// The state that the session started from. The apply flow checks that it is still true.
+    pub state: State,
+    /// Connector of the display to move.
+    pub target: String,
+    /// Connector of the reference display.
+    pub reference: String,
 }
 
 type Done = Rc<RefCell<Option<Box<dyn FnOnce(Outcome)>>>>;
@@ -92,6 +103,9 @@ struct Session {
     reference_layout: (i32, i32),
     reference_name: String,
     target_name: String,
+    state: State,
+    target: String,
+    reference: String,
     done: Done,
 }
 
@@ -197,6 +211,9 @@ async fn open(
         reference_layout: (r.entry.rect.w, r.entry.rect.h),
         reference_name: r.entry.name.clone(),
         target_name: t.entry.name.clone(),
+        state: state.clone(),
+        target: target.to_owned(),
+        reference: reference.to_owned(),
         done: done.clone(),
     });
 
@@ -315,7 +332,12 @@ impl Session {
             reference_pos: guides::reference_center(reference_size),
             target_pos,
         };
-        self.finish(Outcome::Captured(capture));
+        self.finish(Outcome::Captured(Captured {
+            capture,
+            state: self.state.clone(),
+            target: self.target.clone(),
+            reference: self.reference.clone(),
+        }));
     }
 
     fn finish_cancelled(self: &Rc<Self>, reason: CancelReason) {

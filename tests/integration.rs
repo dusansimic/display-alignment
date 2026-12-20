@@ -12,6 +12,7 @@
 mod common;
 
 use common::run;
+use display_alignment::apply::{ApplyError, ChangeStatus, align_and_apply, undo};
 use display_alignment::cli::{DryRunArgs, dry_run_align};
 use display_alignment::dbus::State;
 use display_alignment::dbus::display_config::{self, DisplayConfigProxy, Method, read_state};
@@ -260,4 +261,74 @@ fn dry_run_command_line() {
     );
     assert!(text.contains("Verify (method 0): ok"), "{text}");
     assert!(text.contains("Local validation: ok"), "{text}");
+}
+
+#[test]
+#[ignore = "needs headless Mutter, see the module docs"]
+fn apply_flow_and_undo_on_real_mutter() {
+    run(async {
+        let proxy = proxy().await;
+        let original = read_state(&proxy).await.unwrap();
+        let t = original.logical_monitors[0].monitors[0].connector.clone();
+        let r = original.logical_monitors[1].monitors[0].connector.clone();
+        let before = Layout::from_state(&original).unwrap();
+
+        // The worked example of section 04: T.y' = 0 + 480 - 700 = -220, so the normalization
+        // moves every other display down by 220.
+        let capture = Capture {
+            axis: Axis::Y,
+            reference_pos: 480,
+            target_pos: 700,
+        };
+        let change = align_and_apply(&proxy, &original, &t, &r, capture)
+            .await
+            .unwrap();
+        let state = read_state(&proxy).await.unwrap();
+        let mut expected = before.positions();
+        for (i, p) in expected.iter_mut().enumerate() {
+            if i != 0 {
+                p.1 += 220;
+            }
+        }
+        assert_eq!(Layout::from_state(&state).unwrap().positions(), expected);
+        assert_eq!((change.old, change.new, change.shift), (0, -220, 220));
+        assert_eq!(change.status(&state), ChangeStatus::Applied);
+
+        // Undo puts the original layout back.
+        undo(&proxy, &change).await.unwrap();
+        let restored = read_state(&proxy).await.unwrap();
+        assert_eq!(restored.logical_monitors, original.logical_monitors);
+        assert_eq!(change.status(&restored), ChangeStatus::Reverted);
+        // A second Undo is refused: the applied layout is not active any more.
+        assert_eq!(
+            undo(&proxy, &change).await.unwrap_err(),
+            ApplyError::DisplaysChanged
+        );
+
+        // A layout that changed since the start is not touched.
+        let mut moved = before.clone();
+        moved.items[0].rect.y += 40;
+        moved.normalize();
+        // The target moved down (still touching the reference). The old start state is stale.
+        apply(&proxy, &original, &moved, Method::Temporary)
+            .await
+            .unwrap();
+        let err = align_and_apply(&proxy, &original, &t, &r, capture)
+            .await
+            .unwrap_err();
+        assert_eq!(err, ApplyError::DisplaysChanged);
+
+        // Restore the original layout.
+        let current = read_state(&proxy).await.unwrap();
+        proxy
+            .apply(
+                current.serial,
+                Method::Temporary,
+                original.current_apply_args().unwrap(),
+            )
+            .await
+            .unwrap();
+        let restored = read_state(&proxy).await.unwrap();
+        assert_eq!(restored.logical_monitors, original.logical_monitors);
+    });
 }

@@ -22,6 +22,8 @@ gettext-rs = { version = "0.9", features = ["gettext-system"] }
 gtk = { package = "gtk4", version = "0.11", features = ["v4_10"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", default-features = false, features = ["env-filter", "fmt", "ansi"] }
 # zbus 6 is async only. Its default runtime is its own small executor (no tokio), so it works
 # next to the glib main loop: the app drives the futures with glib::MainContext::spawn_local.
 zbus = "6.8"
