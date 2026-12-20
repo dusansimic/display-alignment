@@ -7,11 +7,15 @@ uv = "latest"
 "aqua:EmbarkStudios/cargo-deny" = "latest"
 "aqua:orhun/git-cliff" = "latest"
 "aqua:rhysd/actionlint" = "latest"
-# blueprint-compiler, gtk4-devel, libadwaita-devel, glib2-devel, appstream and
-# desktop-file-utils come from the system packages; the Flatpak pins its own blueprint-compiler.
+# gtk4-devel, libadwaita-devel, glib2-devel, python3-gobject, appstream and desktop-file-utils
+# come from the system packages. blueprint-compiler is pinned below and provisioned by
+# `mise run tools:blueprint` into _tools/ (the Flatpak manifest pins the same tag + commit).
 
 [env]
-_.path = ["{{config_root}}/_build/src"]
+_.path = ["{{config_root}}/_tools/bin", "{{config_root}}/_build/src"]
+# Single blueprint-compiler pin: keep in sync with build-aux/me.dusansimic.DisplayAlignment.Devel.json.
+BLUEPRINT_COMPILER_VERSION = "0.22.2"
+BLUEPRINT_COMPILER_COMMIT = "ed35ac74de0c1bb1f5e852410b97edd1f08904c9"
 BUILD_DIR = "{{config_root}}/_build"   # per worktree, no collisions
 APP_ID = "me.dusansimic.DisplayAlignment"
 # Per-worktree id, used to name containers and VMs so worktrees do not collide.
@@ -21,8 +25,13 @@ CARGO_BUILD_JOBS = "8"
 # Plain cargo commands find the generated config.rs here (see .cargo/config.toml).
 DA_BUILD_DIR = "{{config_root}}/_build"
 
+[tasks."tools:blueprint"]
+description = "Provision the pinned blueprint-compiler into _tools/"
+run = "bash scripts/setup-blueprint-compiler.sh"
+
 [tasks.setup]
 description = "Configure the Meson build dir (development profile)"
+depends = ["tools:blueprint"]
 run = '''
 if [ -f "$BUILD_DIR/build.ninja" ]; then
   meson setup --reconfigure "$BUILD_DIR" -Dprofile=development
@@ -56,6 +65,7 @@ run = "dbus-run-session -- cargo test --all-features"
 description = "rustfmt, clippy and blueprint formatting checks"
 depends = ["config"]
 run = [
+  "bash build-aux/check-blueprint-version.sh",
   "cargo fmt --check",
   "cargo clippy --all-targets --all-features -- -D warnings",
   "bash build-aux/check-blueprint-format.sh",
