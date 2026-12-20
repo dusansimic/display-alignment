@@ -24,10 +24,12 @@ allow = [
   "ISC",
   "Unicode-3.0",
   "Zlib",
-  "MPL-2.0",
   "CC0-1.0",
 ]
 confidence-threshold = 0.9
+# BSD-3-Clause, ISC, Zlib and CC0-1.0 are allowed for future dependencies
+# even when no crate uses them yet.
+unused-allowed-license = "allow"
 
 [bans]
 multiple-versions = "warn"
