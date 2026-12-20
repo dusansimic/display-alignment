@@ -1,12 +1,13 @@
 # Display Alignment — development environment
 [tools]
-rust = { version = "stable", components = "rustfmt,clippy,rust-analyzer" }
+rust = { version = "stable", components = "rustfmt,clippy,rust-analyzer,llvm-tools" }
 "pypi:meson" = "latest"
 ninja = "latest"
 uv = "latest"
 "aqua:EmbarkStudios/cargo-deny" = "latest"
 "aqua:orhun/git-cliff" = "latest"
 "aqua:rhysd/actionlint" = "latest"
+"aqua:taiki-e/cargo-llvm-cov" = "latest"
 # gtk4-devel, libadwaita-devel, glib2-devel, python3-gobject, appstream and desktop-file-utils
 # come from the system packages. blueprint-compiler is pinned below and provisioned by
 # `mise run tools:blueprint` into _tools/ (the Flatpak manifest pins the same tag + commit).
@@ -60,6 +61,16 @@ hide = true
 description = "Run unit tests inside a private D-Bus session"
 depends = ["config"]
 run = "dbus-run-session -- cargo test --all-features"
+
+[tasks."test:integration"]
+description = "Run the D-Bus tests against headless Mutter in the container (builds the image first: mise run headless:build)"
+depends = ["config", "headless:up"]
+run = "mise run headless:exec -- cargo test --all-features --test integration -- --ignored --test-threads=1"
+
+[tasks.coverage]
+description = "Line coverage of the unit and mock tests (cargo-llvm-cov); layout/ must stay at 90 % or more"
+depends = ["config"]
+run = "dbus-run-session -- cargo llvm-cov --all-features --summary-only"
 
 [tasks.lint]
 description = "rustfmt, clippy and blueprint formatting checks"

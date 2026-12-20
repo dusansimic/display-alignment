@@ -14,9 +14,12 @@ export LIBGL_ALWAYS_SOFTWARE=1
 
 dbus-daemon --session --fork --address="$DBUS_SESSION_BUS_ADDRESS" --print-pid >/dev/null
 
-pipewire >/tmp/pipewire.log 2>&1 &
-sleep 1
-wireplumber >/tmp/wireplumber.log 2>&1 &
+# PipeWire is needed only for screenshots (ScreenCast); the CI integration job runs without it.
+if command -v pipewire >/dev/null && command -v wireplumber >/dev/null; then
+  pipewire >/tmp/pipewire.log 2>&1 &
+  sleep 1
+  wireplumber >/tmp/wireplumber.log 2>&1 &
+fi
 
 args=(--headless --wayland --no-x11 --wayland-display "$WAYLAND_DISPLAY")
 for m in ${DA_VIRTUAL_MONITORS:-2560x1440 1920x1200}; do

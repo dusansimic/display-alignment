@@ -19,6 +19,25 @@ exclude = ["spike"]
 adw = { package = "libadwaita", version = "0.9", features = ["v1_8"] }
 gettext-rs = { version = "0.9", features = ["gettext-system"] }
 gtk = { package = "gtk4", version = "0.11", features = ["v4_10"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+# zbus 6 is async only. Its default runtime is its own small executor (no tokio), so it works
+# next to the glib main loop: the app drives the futures with glib::MainContext::spawn_local.
+zbus = "6.8"
+
+[dev-dependencies]
+futures-util = "0.3"
+proptest = "1"
+
+[lib]
+name = "display_alignment"
+path = "src/lib.rs"
+
+[[bin]]
+name = "display-alignment"
+path = "src/main.rs"
+
+# The integration tests are `#[ignore]`d: they need headless Mutter (`mise run test:integration`).
 
 [lints.rust]
 unsafe_op_in_unsafe_fn = "warn"

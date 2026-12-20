@@ -40,6 +40,51 @@ jobs:
       - run: mise run validate
       - run: mise run sources:check
 
+  integration:
+    name: Integration (headless Mutter)
+    runs-on: ubuntu-24.04
+    container:
+      image: registry.fedoraproject.org/fedora-toolbox:44
+    steps:
+      - name: Install system packages
+        run: >
+          dnf install -y --setopt=install_weak_deps=False
+          gtk4-devel libadwaita-devel glib2-devel gcc git tar xz curl
+          dbus-daemon dbus-tools python3-gobject gettext
+          mutter mesa-dri-drivers
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - name: Mark the workspace as safe for git
+        run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - name: Generate src/config.rs
+        run: mise run config
+      - name: Run the tests against headless Mutter
+        # The same entrypoint as the local container image: session bus + headless Mutter with
+        # three virtual monitors. It writes /run/da-env with the session environment.
+        run: |
+          export DA_VIRTUAL_MONITORS="2560x1440 1920x1200 1920x1080"
+          build-aux/headless/entrypoint.sh > "$RUNNER_TEMP/mutter.log" 2>&1 &
+          for _ in $(seq 1 60); do
+            if [ -f /run/da-env ] && (. /run/da-env && gdbus call --session \
+                --dest org.gnome.Mutter.DisplayConfig \
+                --object-path /org/gnome/Mutter/DisplayConfig \
+                --method org.gnome.Mutter.DisplayConfig.GetResources > /dev/null 2>&1); then
+              ready=1
+              break
+            fi
+            sleep 1
+          done
+          if [ -z "${ready:-}" ]; then
+            echo "Mutter did not start:"
+            cat "$RUNNER_TEMP/mutter.log"
+            exit 1
+          fi
+          . /run/da-env
+          mise exec -- cargo test --all-features --test integration -- --ignored --test-threads=1
+
   deny:
     name: cargo-deny
     runs-on: ubuntu-24.04

@@ -5,7 +5,7 @@ FROM registry.fedoraproject.org/fedora:44
 
 RUN dnf install -y --setopt=install_weak_deps=False \
       mutter dbus-daemon dbus-tools glib2 mesa-dri-drivers \
-      gtk4 gtk4-devel gcc pkgconf-pkg-config git \
+      gtk4 gtk4-devel libadwaita-devel glib2-devel gcc pkgconf-pkg-config git \
       pipewire pipewire-utils wireplumber pipewire-gstreamer \
       gstreamer1 gstreamer1-plugins-base gstreamer1-plugins-good gstreamer1-plugins-bad-free \
       python3 python3-gobject python3-dbus \

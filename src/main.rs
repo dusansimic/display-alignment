@@ -15,8 +15,18 @@ use gettextrs::{LocaleCategory, bind_textdomain_codeset, bindtextdomain, setloca
 use gtk::{gio, glib, prelude::*};
 
 use application::DaApplication;
+use display_alignment::{
+    cli,
+    dbus::display_config::{self, DisplayConfigProxy},
+};
 
 fn main() -> glib::ExitCode {
+    // Debug command without a window: it needs no GTK, only the glib main context.
+    let args: Vec<String> = std::env::args().collect();
+    if args.get(1).map(String::as_str) == Some(cli::FLAG) {
+        return dry_run_align(&args[2..]);
+    }
+
     // SAFETY: called first in main(), before any other thread exists.
     unsafe { setlocale(LocaleCategory::LcAll, "") };
     bindtextdomain(config::GETTEXT_PACKAGE, config::LOCALEDIR)
@@ -38,4 +48,35 @@ fn main() -> glib::ExitCode {
     gio::resources_register(&resources);
 
     DaApplication::new().run()
+}
+
+/// `--dry-run-align`: print the new layout and Mutter's verify result. Never applies.
+fn dry_run_align(args: &[String]) -> glib::ExitCode {
+    let args = match cli::parse_dry_run_args(args) {
+        Ok(args) => args,
+        Err(err) => {
+            eprintln!("error: {err}\n{}", cli::USAGE);
+            return glib::ExitCode::from(2);
+        }
+    };
+    let result = glib::MainContext::default().block_on(async {
+        let proxy: DisplayConfigProxy<'_> = display_config::connect()
+            .await
+            .map_err(|e| format!("cannot reach org.gnome.Mutter.DisplayConfig: {e}"))?;
+        cli::dry_run_align(&proxy, &args).await
+    });
+    match result {
+        Ok(report) => {
+            print!("{}", report.text);
+            if report.is_ok() {
+                glib::ExitCode::SUCCESS
+            } else {
+                glib::ExitCode::FAILURE
+            }
+        }
+        Err(err) => {
+            eprintln!("error: {err}");
+            glib::ExitCode::FAILURE
+        }
+    }
 }
