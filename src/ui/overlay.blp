@@ -1,0 +1,52 @@
+// SPDX-License-Identifier: BSD-2-Clause
+using Gtk 4.0;
+
+template $DaOverlayWindow: Window {
+  title: _("Alignment overlay");
+  decorated: false;
+
+  styles [
+    "da-overlay",
+  ]
+
+  child: Overlay {
+    child: $DaGuideCanvas canvas {
+      hexpand: true;
+      vexpand: true;
+    };
+
+    [overlay]
+    Box {
+      orientation: vertical;
+      spacing: 6;
+      halign: center;
+      // Below the top edge box, away from the center: the reference crosshair and the
+      // default guide height are at the center.
+      valign: start;
+      margin-top: 140;
+      can-target: false;
+
+      styles [
+        "da-overlay-card",
+      ]
+
+      Label title_label {
+        justify: center;
+
+        styles [
+          "title-2",
+        ]
+      }
+
+      Label hint_label {
+        wrap: true;
+        justify: center;
+        max-width-chars: 60;
+
+        styles [
+          "hint",
+        ]
+      }
+    }
+  };
+}

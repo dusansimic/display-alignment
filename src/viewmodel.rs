@@ -55,7 +55,7 @@ impl Default for WindowModel {
 }
 
 /// Replace `{key}` placeholders in a translated string.
-fn fill(template: String, values: &[(&str, &str)]) -> String {
+pub fn fill(template: String, values: &[(&str, &str)]) -> String {
     values.iter().fold(template, |text, (key, value)| {
         text.replace(&format!("{{{key}}}"), value)
     })

@@ -11,7 +11,13 @@ window_ui = custom_target(
   output: 'window.ui',
   command: [blueprint_compiler, 'compile', '--output', '@OUTPUT@', '@INPUT@'],
 )
-blueprints = [window_ui]
+overlay_ui = custom_target(
+  'overlay-ui',
+  input: files('../src/ui/overlay.blp'),
+  output: 'overlay.ui',
+  command: [blueprint_compiler, 'compile', '--output', '@OUTPUT@', '@INPUT@'],
+)
+blueprints = [window_ui, overlay_ui]
 
 # --- gresource --------------------------------------------------------------------
 resources = gnome.compile_resources(

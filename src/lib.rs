@@ -6,6 +6,7 @@
 
 pub mod cli;
 pub mod dbus;
+pub mod guides;
 pub mod layout;
 pub mod preview;
 pub mod viewmodel;

@@ -1,0 +1,19 @@
+/* SPDX-License-Identifier: BSD-2-Clause */
+
+/* The alignment overlay: a dark, 85 % opaque layer over the whole display, so the screen edge
+ * stays visible. Text is always light, in light and in dark style. */
+window.da-overlay {
+  background-color: rgba(10, 10, 14, 0.85);
+  color: #ffffff;
+}
+
+window.da-overlay .da-overlay-card {
+  background-color: rgba(0, 0, 0, 0.92);
+  color: #ffffff;
+  border-radius: 14px;
+  padding: 12px 20px;
+}
+
+window.da-overlay .da-overlay-card label.hint {
+  color: rgba(255, 255, 255, 0.78);
+}

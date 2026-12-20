@@ -3,5 +3,7 @@
 <gresources>
   <gresource prefix="/me/dusansimic/DisplayAlignment">
     <file alias="ui/window.ui">window.ui</file>
+    <file alias="ui/overlay.ui">overlay.ui</file>
+    <file alias="ui/overlay.css">overlay.css</file>
   </gresource>
 </gresources>

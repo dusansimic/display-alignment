@@ -7,137 +7,139 @@ template $DaWindow: Adw.ApplicationWindow {
   default-width: 720;
   default-height: 640;
 
-  content: Adw.ToolbarView {
-    [top]
-    Adw.HeaderBar {
-      [start]
-      Button refresh_button {
-        icon-name: "view-refresh-symbolic";
-        tooltip-text: _("Refresh");
-        clicked => $on_refresh_clicked() swapped;
+  content: Adw.ToastOverlay toast_overlay {
+    child: Adw.ToolbarView {
+      [top]
+      Adw.HeaderBar {
+        [start]
+        Button refresh_button {
+          icon-name: "view-refresh-symbolic";
+          tooltip-text: _("Refresh");
+          clicked => $on_refresh_clicked() swapped;
+        }
       }
-    }
 
-    [top]
-    Adw.Banner locked_banner {
-      revealed: false;
-    }
+      [top]
+      Adw.Banner locked_banner {
+        revealed: false;
+      }
 
-    content: Stack stack {
-      transition-type: crossfade;
+      content: Stack stack {
+        transition-type: crossfade;
 
-      StackPage {
-        name: "main";
+        StackPage {
+          name: "main";
 
-        child: ScrolledWindow {
-          hscrollbar-policy: never;
+          child: ScrolledWindow {
+            hscrollbar-policy: never;
 
-          child: Adw.Clamp {
-            maximum-size: 640;
-            tightening-threshold: 480;
+            child: Adw.Clamp {
+              maximum-size: 640;
+              tightening-threshold: 480;
 
-            child: Box {
-              orientation: vertical;
-              spacing: 18;
-              margin-top: 18;
-              margin-bottom: 24;
-              margin-start: 18;
-              margin-end: 18;
+              child: Box {
+                orientation: vertical;
+                spacing: 18;
+                margin-top: 18;
+                margin-bottom: 24;
+                margin-start: 18;
+                margin-end: 18;
 
-              $DaLayoutPreview preview {
-                vexpand: true;
+                $DaLayoutPreview preview {
+                  vexpand: true;
 
-                styles [
-                  "card",
-                ]
-              }
-
-              Adw.PreferencesGroup {
-                Adw.ComboRow target_row {
-                  title: _("Display to align");
-                  subtitle: _("The display that will move");
-                  notify::selected => $on_target_selected() swapped;
+                  styles [
+                    "card",
+                  ]
                 }
 
-                Adw.ComboRow reference_row {
-                  title: _("Reference display");
-                  subtitle: _("This display stays in place");
-                  notify::selected => $on_reference_selected() swapped;
-                }
-              }
+                Adw.PreferencesGroup {
+                  Adw.ComboRow target_row {
+                    title: _("Display to align");
+                    subtitle: _("The display that will move");
+                    notify::selected => $on_target_selected() swapped;
+                  }
 
-              Box info_box {
-                spacing: 12;
-
-                styles [
-                  "card",
-                ]
-
-                Image {
-                  icon-name: "dialog-information-symbolic";
-                  valign: start;
-                  margin-top: 12;
-                  margin-bottom: 12;
-                  margin-start: 12;
+                  Adw.ComboRow reference_row {
+                    title: _("Reference display");
+                    subtitle: _("This display stays in place");
+                    notify::selected => $on_reference_selected() swapped;
+                  }
                 }
 
-                Label info_label {
-                  hexpand: true;
-                  xalign: 0;
+                Box info_box {
+                  spacing: 12;
+
+                  styles [
+                    "card",
+                  ]
+
+                  Image {
+                    icon-name: "dialog-information-symbolic";
+                    valign: start;
+                    margin-top: 12;
+                    margin-bottom: 12;
+                    margin-start: 12;
+                  }
+
+                  Label info_label {
+                    hexpand: true;
+                    xalign: 0;
+                    wrap: true;
+                    margin-top: 12;
+                    margin-bottom: 12;
+                    margin-end: 12;
+                  }
+                }
+
+                Button start_button {
+                  label: _("Start Alignment");
+                  halign: center;
+                  sensitive: false;
+                  clicked => $on_start_clicked() swapped;
+
+                  styles [
+                    "suggested-action",
+                    "pill",
+                  ]
+                }
+
+                Label {
+                  label: _(
+                    "Click a display in the preview to select it. Both dropdowns are also available for keyboard use."
+                  );
                   wrap: true;
-                  margin-top: 12;
-                  margin-bottom: 12;
-                  margin-end: 12;
+                  justify: center;
+
+                  styles [
+                    "dim-label",
+                    "caption",
+                  ]
                 }
-              }
-
-              Button start_button {
-                label: _("Start Alignment");
-                halign: center;
-                sensitive: false;
-                clicked => $on_start_clicked() swapped;
-
-                styles [
-                  "suggested-action",
-                  "pill",
-                ]
-              }
-
-              Label {
-                label: _(
-                  "Click a display in the preview to select it. Both dropdowns are also available for keyboard use."
-                );
-                wrap: true;
-                justify: center;
-
-                styles [
-                  "dim-label",
-                  "caption",
-                ]
-              }
+              };
             };
           };
-        };
-      }
+        }
 
-      StackPage {
-        name: "status";
+        StackPage {
+          name: "status";
 
-        child: Adw.StatusPage status_page {
-          vexpand: true;
+          child: Adw.StatusPage status_page {
+            vexpand: true;
 
-          child: Button retry_button {
-            label: _("Try Again");
-            halign: center;
-            clicked => $on_refresh_clicked() swapped;
+            child: Button retry_button {
+              label: _("Try Again");
+              halign: center;
+              clicked => $on_refresh_clicked() swapped;
 
-            styles [
-              "pill",
-              "suggested-action",
-            ]
+              styles [
+                "pill",
+                "suggested-action",
+              ]
+            };
           };
-        };
-      }
+        }
+      };
     };
   };
 }

@@ -49,6 +49,10 @@ The "Phase" column tells when a test can run. A test is "not yet" until that pha
 | C7 | Press Esc. | All overlays close. The layout does not change (compare with `mise run dump`). |
 | C8 | Start the alignment with the pointer already on the target display. | The overlays work at once, with no need to move the pointer first. |
 
+Before P5, a click or Enter on the target overlay only closes the overlays and shows a message with the captured values (for example `Guide line captured: y = 412 px (reference line at 480 px)`). It does not change the layout. Arrow keys also work when the pointer is on the reference display, and the mouse wheel moves the line by 1 px (10 px with Shift).
+
+Debug builds (`Devel` profile) accept `DA_START_ALIGNMENT=<target>,<reference>` (connector names, for example `Meta-1,Meta-2`). The overlays then open right after the first state load, without a click on "Start Alignment". The headless checks use it. Never use it on a live session without being ready to press Esc.
+
 ### D. Apply (P5)
 
 | ID | Step | Expected result |

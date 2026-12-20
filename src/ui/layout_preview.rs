@@ -132,7 +132,7 @@ struct Style {
 /// dark style alike, so the color is looked up through the style context; the fallback is the
 /// light value of the palette.
 #[allow(deprecated)]
-fn palette(widget: &impl IsA<gtk::Widget>, name: &str, fallback: &str) -> gdk::RGBA {
+pub(super) fn palette(widget: &impl IsA<gtk::Widget>, name: &str, fallback: &str) -> gdk::RGBA {
     widget
         .style_context()
         .lookup_color(name)

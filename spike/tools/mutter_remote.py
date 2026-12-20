@@ -9,6 +9,8 @@ Usage:
   ACTION      move:CONNECTOR:X:Y      absolute pointer motion (stream/monitor local coords)
               down | up | click       left button (BTN_LEFT = 272)
               shot:CONNECTOR:FILE     PNG of one frame of that monitor's stream
+              key:NAME[+NAME]         key press and release, e.g. key:Up, key:Shift_L+Up, key:Escape
+              scroll:STEPS            vertical wheel steps (positive: down)
               sleep:SECONDS
 Example:
   mutter_remote.py Meta-0,Meta-1 move:Meta-1:100:200 click sleep:0.3 shot:Meta-1:/tmp/m1.png
@@ -23,6 +25,10 @@ gi.require_version("Gio", "2.0")
 from gi.repository import Gio, GLib  # noqa: E402
 
 BTN_LEFT = 272
+KEYSYMS = {
+    "Up": 0xFF52, "Down": 0xFF54, "Left": 0xFF51, "Right": 0xFF53,
+    "Return": 0xFF0D, "Escape": 0xFF1B, "Shift_L": 0xFFE1,
+}
 bus = Gio.bus_get_sync(Gio.BusType.SESSION, None)
 loop_ctx = GLib.MainContext.default()
 
@@ -89,6 +95,18 @@ def main():
                      (BTN_LEFT, state), "(ib)")
                 pump(0.05)
             print(f"injected {op}", flush=True)
+        elif op == "key":
+            names = parts[1].split("+")
+            for down, seq in ((True, names), (False, names[::-1])):
+                for name in seq:
+                    call(rd, rd_path, rd + ".Session", "NotifyKeyboardKeysym",
+                         (KEYSYMS[name], down), "(ub)")
+                    pump(0.03)
+            print(f"injected key {parts[1]}", flush=True)
+        elif op == "scroll":
+            call(rd, rd_path, rd + ".Session", "NotifyPointerAxisDiscrete",
+                 (0, int(parts[1])), "(ui)")
+            print(f"injected scroll {parts[1]}", flush=True)
         elif op == "sleep":
             pump(float(parts[1]))
         elif op == "shot":

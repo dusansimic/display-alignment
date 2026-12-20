@@ -17,11 +17,38 @@ use display_alignment::{
         display_config::{self, DisplayConfigProxy},
         read_state,
     },
+    layout::{Axis, Capture},
     viewmodel::{Screen, WindowModel},
 };
 
 use super::DaLayoutPreview;
-use crate::{config, session};
+use crate::{
+    config,
+    session::{self, Outcome},
+};
+
+/// Debug builds only: `DA_START_ALIGNMENT=<target>,<reference>` (connector names) opens the
+/// overlays at start, without a click. It is for the headless tests (see docs/manual-tests.md).
+fn debug_autostart() -> Option<(String, String)> {
+    if config::PROFILE != "Devel" {
+        return None;
+    }
+    let value = std::env::var("DA_START_ALIGNMENT").ok()?;
+    let (target, reference) = value.split_once(',')?;
+    Some((target.trim().to_owned(), reference.trim().to_owned()))
+}
+
+/// What the toast says about a capture, until P5 applies it.
+fn capture_text(capture: Capture) -> String {
+    let axis = match capture.axis {
+        Axis::X => "x",
+        Axis::Y => "y",
+    };
+    gettext("Guide line captured: {axis} = {value} px (reference line at {reference} px).")
+        .replace("{axis}", axis)
+        .replace("{value}", &capture.target_pos.to_string())
+        .replace("{reference}", &capture.reference_pos.to_string())
+}
 
 mod imp {
     use super::*;
@@ -29,6 +56,8 @@ mod imp {
     #[derive(Debug, Default, gtk::CompositeTemplate)]
     #[template(resource = "/me/dusansimic/DisplayAlignment/ui/window.ui")]
     pub struct DaWindow {
+        #[template_child]
+        pub toast_overlay: TemplateChild<adw::ToastOverlay>,
         #[template_child]
         pub refresh_button: TemplateChild<gtk::Button>,
         #[template_child]
@@ -59,6 +88,8 @@ mod imp {
         pub generation: Cell<u64>,
         pub proxy: RefCell<Option<DisplayConfigProxy<'static>>>,
         pub watcher: RefCell<Option<glib::JoinHandle<()>>>,
+        /// `DA_START_ALIGNMENT` (debug builds): start once after the first state load.
+        pub autostart: RefCell<Option<(String, String)>>,
     }
 
     #[glib::object_subclass]
@@ -129,7 +160,7 @@ mod imp {
                 .start_pair()
                 .map(|(t, r)| (t.to_owned(), r.to_owned()));
             if let Some((target, reference)) = pair {
-                session::start_alignment(&self.obj(), &target, &reference);
+                self.obj().start_alignment(&target, &reference);
             }
         }
     }
@@ -152,6 +183,7 @@ mod imp {
                 }
             ));
 
+            self.autostart.replace(debug_autostart());
             obj.sync();
             obj.reload();
         }
@@ -211,12 +243,41 @@ impl DaWindow {
                     .borrow_mut()
                     .apply(result.as_ref().map_err(String::as_str));
                 win.sync();
+                // Debug only: start the alignment that `DA_START_ALIGNMENT` asked for.
+                if let Some((target, reference)) = imp.autostart.take()
+                    && imp.model.borrow().screen() == &Screen::Ready
+                {
+                    win.start_alignment(&target, &reference);
+                }
             }
         ));
     }
 
+    /// Open the overlays. P4 only shows what the session returned; P5 aligns and applies.
+    fn start_alignment(&self, target: &str, reference: &str) {
+        let win = self.clone();
+        session::start_alignment(self, target, reference, move |outcome| match outcome {
+            Outcome::Captured(capture) => {
+                glib::g_message!("display-alignment", "alignment captured: {capture:?}");
+                win.toast(&capture_text(capture));
+            }
+            Outcome::Cancelled(reason) => {
+                glib::g_message!("display-alignment", "alignment cancelled: {reason:?}");
+                if let Some(text) = reason.message() {
+                    win.toast(&text);
+                }
+            }
+        });
+    }
+
+    fn toast(&self, text: &str) {
+        let toast = adw::Toast::new(text);
+        toast.set_timeout(6);
+        self.imp().toast_overlay.add_toast(toast);
+    }
+
     /// Connect on first use, then read the state.
-    async fn fetch_state(&self) -> Result<State, String> {
+    pub(crate) async fn fetch_state(&self) -> Result<State, String> {
         let existing = self.imp().proxy.borrow().clone();
         let proxy = match existing {
             Some(proxy) => proxy,
@@ -233,6 +294,11 @@ impl DaWindow {
             }
         };
         read_state(&proxy).await.map_err(|e| e.to_string())
+    }
+
+    /// The D-Bus proxy, once the first state was read.
+    pub(crate) fn proxy(&self) -> Option<DisplayConfigProxy<'static>> {
+        self.imp().proxy.borrow().clone()
     }
 
     /// Reload on every `MonitorsChanged` until the window is gone.
