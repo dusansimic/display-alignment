@@ -35,6 +35,8 @@ pub enum OverlayEvent {
     ResetReference,
     /// Tab: the arrow keys go to the other overlay.
     SwitchDisplay,
+    /// Space: the guide line goes to the next box of the target overlay.
+    NextEdge,
     /// The pointer worked with a line of this overlay (hover in a box, drag of the reference
     /// line). The arrow keys follow it.
     Interact,
@@ -254,6 +256,7 @@ impl DaOverlayWindow {
             gdk::Key::Escape => OverlayEvent::Cancel,
             gdk::Key::Return | gdk::Key::KP_Enter | gdk::Key::ISO_Enter => OverlayEvent::Confirm,
             gdk::Key::Tab | gdk::Key::ISO_Left_Tab => OverlayEvent::SwitchDisplay,
+            gdk::Key::space | gdk::Key::KP_Space => OverlayEvent::NextEdge,
             gdk::Key::Home | gdk::Key::KP_Home => OverlayEvent::ResetReference,
             gdk::Key::Up | gdk::Key::KP_Up => step(0, -1),
             gdk::Key::Down | gdk::Key::KP_Down => step(0, 1),
@@ -268,6 +271,11 @@ impl DaOverlayWindow {
     /// Move the line of this overlay like the arrow keys do.
     pub fn step(&self, dx: i32, dy: i32, shift: bool) {
         self.imp().canvas.nudge_by_key(dx, dy, shift);
+    }
+
+    /// Space (target overlay): start the guide line or go to the next box.
+    pub fn next_edge(&self) {
+        self.imp().canvas.next_edge();
     }
 
     /// Home key (reference overlay): the lines go back to the center.
@@ -317,7 +325,7 @@ fn load_css() {
 /// Convert a line of an overlay to a layout coordinate, with the logical size of the display
 /// from DisplayConfig (not the scale of GDK).
 pub fn line_to_layout(line: Line, local_size: (i32, i32), layout_size: (i32, i32)) -> i32 {
-    match line.axis {
+    match line.axis() {
         Axis::X => guides::to_layout(line.value, local_size.0, layout_size.0),
         Axis::Y => guides::to_layout(line.value, local_size.1, layout_size.1),
     }

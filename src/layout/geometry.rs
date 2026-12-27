@@ -27,7 +27,7 @@ impl Axis {
     }
 }
 
-/// Where the target is, seen from the reference monitor, when they share an edge.
+/// Where the target is, seen from the reference monitor.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Side {
     Left,
@@ -37,8 +37,8 @@ pub enum Side {
 }
 
 impl Side {
-    /// The axis that may change without losing the shared edge: `y` for left / right neighbors,
-    /// `x` for above / below neighbors.
+    /// The axis that may change without losing the shared edge: `y` for left / right of the
+    /// reference, `x` for above / below it.
     pub fn free_axis(self) -> Axis {
         match self {
             Self::Left | Self::Right => Axis::Y,
@@ -127,6 +127,27 @@ pub fn relation(t: &Rect, r: &Rect) -> Option<Side> {
     edge_contact(r, t)
 }
 
+/// The side of `r` where `t` is, or is closest to being. On each axis the gap is the distance of
+/// the centers minus the half sizes (negative when the extents overlap). The axis with the larger
+/// gap decides, ties go to horizontal, and the sign of the center distance gives the side. For
+/// displays that touch it is the same as [`relation()`].
+pub fn closest_side(t: &Rect, r: &Rect) -> Side {
+    // Everything doubled, so that half sizes stay whole numbers.
+    let distance = |t_pos: i32, t_len: i32, r_pos: i32, r_len: i32| {
+        i64::from(t_pos) * 2 + i64::from(t_len) - (i64::from(r_pos) * 2 + i64::from(r_len))
+    };
+    let dx = distance(t.x, t.w, r.x, r.w);
+    let dy = distance(t.y, t.h, r.y, r.h);
+    let gap_x = dx.abs() - (i64::from(t.w) + i64::from(r.w));
+    let gap_y = dy.abs() - (i64::from(t.h) + i64::from(r.h));
+    match (gap_x >= gap_y, dx >= 0, dy >= 0) {
+        (true, true, _) => Side::Right,
+        (true, false, _) => Side::Left,
+        (false, _, true) => Side::Below,
+        (false, _, false) => Side::Above,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -188,5 +209,38 @@ mod tests {
         assert_eq!((a.pos(Axis::X), a.pos(Axis::Y)), (3, 4));
         assert_eq!(a.with_pos(Axis::X, 9), r(9, 4, 5, 6));
         assert_eq!(a.with_pos(Axis::Y, 9), r(3, 9, 5, 6));
+    }
+
+    #[test]
+    fn closest_side_without_contact() {
+        let center = r(100, 100, 100, 100);
+        // Far left, slightly higher: horizontal gap wins.
+        assert_eq!(closest_side(&r(-500, 80, 100, 100), &center), Side::Left);
+        assert_eq!(closest_side(&r(500, 120, 100, 100), &center), Side::Right);
+        assert_eq!(closest_side(&r(90, -400, 100, 100), &center), Side::Above);
+        assert_eq!(closest_side(&r(90, 600, 100, 100), &center), Side::Below);
+        // Diagonal: the larger gap wins, a tie goes to horizontal.
+        assert_eq!(closest_side(&r(300, 400, 100, 100), &center), Side::Below);
+        assert_eq!(closest_side(&r(400, 300, 100, 100), &center), Side::Right);
+        assert_eq!(closest_side(&r(300, 300, 100, 100), &center), Side::Right);
+        assert_eq!(closest_side(&r(-100, -100, 100, 100), &center), Side::Left);
+        // The same position: still an answer.
+        assert_eq!(closest_side(&center, &center), Side::Right);
+    }
+
+    #[test]
+    fn closest_side_equals_relation_for_touching_displays() {
+        let center = r(100, 100, 100, 100);
+        for t in [
+            r(0, 120, 100, 50),
+            r(200, 0, 50, 150),
+            r(90, 0, 50, 100),
+            r(150, 200, 80, 80),
+            r(0, 100, 100, 1000),
+            r(200, 199, 7, 3),
+        ] {
+            let side = relation(&t, &center).unwrap();
+            assert_eq!(closest_side(&t, &center), side, "{t:?}");
+        }
     }
 }

@@ -8,7 +8,7 @@ use display_alignment::apply::{
     ApplyError, ChangeStatus, LastChange, align_and_apply, same_layout, undo,
 };
 use display_alignment::dbus::display_config::{Method, read_state};
-use display_alignment::layout::{Axis, Capture, Layout};
+use display_alignment::layout::{Capture, Layout, Side};
 
 fn positions(state: &display_alignment::dbus::State) -> Vec<(i32, i32)> {
     Layout::from_state(state).unwrap().positions()
@@ -17,7 +17,7 @@ fn positions(state: &display_alignment::dbus::State) -> Vec<(i32, i32)> {
 /// Section 04 of the plan: Meta-0 is the target, the guide line is at 700, the reference
 /// crosshair at 480. T.y' = 0 + 480 - 700 = -220, and the normalization moves everything down.
 const WORKED: Capture = Capture {
-    axis: Axis::Y,
+    side: Side::Left,
     reference_pos: 480,
     target_pos: 700,
 };
@@ -48,7 +48,10 @@ fn verify_then_persistent_apply_with_the_worked_example() {
 
         let after = read_state(&mock.proxy).await.unwrap();
         assert_eq!(positions(&after), [(0, 0), (2560, 220)]);
-        assert_eq!((change.old, change.new, change.shift), (0, -220, 220));
+        assert_eq!(
+            (change.old, change.new, change.shift),
+            ((0, 0), (0, -220), (0, 220))
+        );
         assert_eq!(
             change.summary(),
             "MetaVendor: y 0 \u{2192} \u{2212}220 (normalized: the other displays moved down 220 px)"
@@ -64,14 +67,14 @@ fn no_normalization_note_when_nothing_moves() {
         let state = read_state(&mock.proxy).await.unwrap();
         // Meta-1.y' = 0 + 500 - 280 = 220.
         let capture = Capture {
-            axis: Axis::Y,
+            side: Side::Right,
             reference_pos: 500,
             target_pos: 280,
         };
         let change = align_and_apply(&mock.proxy, &state, "Meta-1", "Meta-0", capture)
             .await
             .unwrap();
-        assert_eq!(change.shift, 0);
+        assert_eq!(change.shift, (0, 0));
         assert_eq!(change.summary(), "MetaVendor: y 0 \u{2192} 220");
     });
 }
@@ -112,7 +115,7 @@ fn local_validation_failure_sends_nothing() {
         let mock = start(fixture("headless-2mon")).await;
         let state = read_state(&mock.proxy).await.unwrap();
         let far = Capture {
-            axis: Axis::Y,
+            side: Side::Right,
             reference_pos: 0,
             target_pos: 5000,
         };
@@ -259,14 +262,14 @@ fn every_error_has_a_text() {
             ApplyError::NotAdjacent {
                 display: "DELL P2422H".into(),
             },
-            "Cannot align. With this offset, DELL P2422H would no longer touch the other displays. Move it closer in Settings first, or pick a smaller offset.",
+            "Cannot align. With this offset, DELL P2422H would no longer touch the other displays. Move it closer in Settings first, or pick a smaller offset or another side.",
         ),
         (
             ApplyError::Overlap {
                 a: "Built-in".into(),
                 b: "DELL P2422H".into(),
             },
-            "Cannot align. With this offset, Built-in would overlap DELL P2422H. Pick a different offset.",
+            "Cannot align. With this offset, Built-in would overlap DELL P2422H. Pick a different offset or another side.",
         ),
         (
             ApplyError::Origin,
@@ -324,4 +327,42 @@ fn every_error_has_a_text() {
         ApplyError::from_layout(&LayoutError::Primary { count: 2 }, &names),
         ApplyError::Primary
     );
+}
+
+#[test]
+fn moving_a_display_to_the_other_side_applies_and_undoes() {
+    run(async {
+        let mock = start(fixture("headless-2mon")).await;
+        let original = read_state(&mock.proxy).await.unwrap();
+        // Meta-0 is left of Meta-1 (2560 + 1920 wide). Put it right of Meta-1, lines at 480
+        // and 700: T = (4480, -220), and the normalization moves both by (-2560, +220).
+        let capture = Capture {
+            side: Side::Right,
+            reference_pos: 480,
+            target_pos: 700,
+        };
+        let change = align_and_apply(&mock.proxy, &original, "Meta-0", "Meta-1", capture)
+            .await
+            .unwrap();
+
+        let after = read_state(&mock.proxy).await.unwrap();
+        assert_eq!(positions(&after), [(1920, 0), (0, 220)]);
+        assert_eq!(
+            (change.old, change.new, change.shift),
+            ((0, 0), (4480, -220), (-2560, 220))
+        );
+        assert_eq!(
+            change.summary(),
+            "MetaVendor: x 0 \u{2192} 4480, y 0 \u{2192} \u{2212}220 (normalized: the other displays moved left 2560 px and down 220 px)"
+        );
+        assert_eq!(change.status(&after), ChangeStatus::Applied);
+        assert_eq!(methods(&mock), [0, 2]);
+
+        undo(&mock.proxy, &change).await.unwrap();
+        let restored = read_state(&mock.proxy).await.unwrap();
+        assert!(same_layout(&restored, &original));
+        assert_eq!(positions(&restored), positions(&original));
+        assert_eq!(change.status(&restored), ChangeStatus::Reverted);
+        assert_eq!(methods(&mock), [0, 2, 0, 2]);
+    });
 }

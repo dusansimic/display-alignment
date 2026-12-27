@@ -16,7 +16,7 @@ use display_alignment::apply::{ApplyError, ChangeStatus, align_and_apply, undo};
 use display_alignment::cli::{DryRunArgs, dry_run_align};
 use display_alignment::dbus::State;
 use display_alignment::dbus::display_config::{self, DisplayConfigProxy, Method, read_state};
-use display_alignment::layout::{Axis, Capture, Layout, LayoutError, align};
+use display_alignment::layout::{Axis, Capture, Layout, LayoutError, Side, align, relation};
 use futures_util::StreamExt;
 
 async fn proxy() -> DisplayConfigProxy<'static> {
@@ -122,7 +122,7 @@ fn worked_example_of_section_04_on_real_mutter() {
 
         // Reference crosshair at the center, guide line at 700: T.y' = 0 + 480 - 700 = -220.
         let capture = Capture {
-            axis: Axis::Y,
+            side: Side::Left,
             reference_pos: 480,
             target_pos: 700,
         };
@@ -136,7 +136,7 @@ fn worked_example_of_section_04_on_real_mutter() {
             &DryRunArgs {
                 target: t.clone(),
                 reference: r.clone(),
-                axis: Axis::Y,
+                side: Side::Left,
                 value: 700,
                 reference_pos: None,
             },
@@ -250,7 +250,7 @@ fn dry_run_command_line() {
     let t = state.logical_monitors[0].monitors[0].connector.clone();
     let r = state.logical_monitors[1].monitors[0].connector.clone();
     let out = std::process::Command::new(env!("CARGO_BIN_EXE_display-alignment"))
-        .args(["--dry-run-align", &t, &r, "y", "100", "300"])
+        .args(["--dry-run-align", &t, &r, "left", "100", "300"])
         .output()
         .unwrap();
     let text = String::from_utf8_lossy(&out.stdout);
@@ -276,7 +276,7 @@ fn apply_flow_and_undo_on_real_mutter() {
         // The worked example of section 04: T.y' = 0 + 480 - 700 = -220, so the normalization
         // moves every other display down by 220.
         let capture = Capture {
-            axis: Axis::Y,
+            side: Side::Left,
             reference_pos: 480,
             target_pos: 700,
         };
@@ -291,7 +291,10 @@ fn apply_flow_and_undo_on_real_mutter() {
             }
         }
         assert_eq!(Layout::from_state(&state).unwrap().positions(), expected);
-        assert_eq!((change.old, change.new, change.shift), (0, -220, 220));
+        assert_eq!(
+            (change.old, change.new, change.shift),
+            ((0, 0), (0, -220), (0, 220))
+        );
         assert_eq!(change.status(&state), ChangeStatus::Applied);
 
         // Undo puts the original layout back.
@@ -319,6 +322,73 @@ fn apply_flow_and_undo_on_real_mutter() {
         assert_eq!(err, ApplyError::DisplaysChanged);
 
         // Restore the original layout.
+        let current = read_state(&proxy).await.unwrap();
+        proxy
+            .apply(
+                current.serial,
+                Method::Temporary,
+                original.current_apply_args().unwrap(),
+            )
+            .await
+            .unwrap();
+        let restored = read_state(&proxy).await.unwrap();
+        assert_eq!(restored.logical_monitors, original.logical_monitors);
+    });
+}
+
+#[test]
+#[ignore = "needs headless Mutter, see the module docs"]
+fn align_to_all_four_sides_on_real_mutter() {
+    run(async {
+        let proxy = proxy().await;
+        let original = read_state(&proxy).await.unwrap();
+        // With a third display, a move to another side may disconnect or overlap it.
+        if original.logical_monitors.len() > 2 {
+            return;
+        }
+        let t = original.logical_monitors[0].monitors[0].connector.clone();
+        let r = original.logical_monitors[1].monitors[0].connector.clone();
+        let before = Layout::from_state(&original).unwrap();
+        let (target, reference) = (before.items[0].rect, before.items[1].rect);
+
+        for side in [Side::Left, Side::Right, Side::Above, Side::Below] {
+            // The lines are in the middle of both displays on the free axis.
+            let (reference_pos, target_pos) = match side.free_axis() {
+                Axis::X => (reference.w / 2, target.w / 2),
+                Axis::Y => (reference.h / 2, target.h / 2),
+            };
+            let capture = Capture {
+                side,
+                reference_pos,
+                target_pos,
+            };
+            let expected = align(&original, &t, &r, capture).unwrap();
+            assert_eq!(expected.validate(), Ok(()), "{side:?}");
+
+            let change = align_and_apply(&proxy, &original, &t, &r, capture)
+                .await
+                .unwrap();
+            let state = read_state(&proxy).await.unwrap();
+            let after = Layout::from_state(&state).unwrap();
+            assert_eq!(after.positions(), expected.positions(), "{side:?}");
+            assert_eq!(
+                relation(&after.items[0].rect, &after.items[1].rect),
+                Some(side),
+                "{side:?}"
+            );
+            let (x, y) = (change.new.0 + change.shift.0, change.new.1 + change.shift.1);
+            assert_eq!(after.positions()[0], (x, y), "{side:?}");
+            assert_eq!(change.status(&state), ChangeStatus::Applied);
+
+            undo(&proxy, &change).await.unwrap();
+            let restored = read_state(&proxy).await.unwrap();
+            assert_eq!(
+                restored.logical_monitors, original.logical_monitors,
+                "{side:?}"
+            );
+        }
+
+        // Make sure that the original layout is back, whatever happened above.
         let current = read_state(&proxy).await.unwrap();
         proxy
             .apply(

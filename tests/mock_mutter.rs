@@ -6,7 +6,7 @@ mod common;
 use common::{fixture, run, start};
 use display_alignment::cli::{DryRunArgs, dry_run_align};
 use display_alignment::dbus::display_config::{Method, read_state};
-use display_alignment::layout::{Axis, Capture, Layout, LayoutError, align};
+use display_alignment::layout::{Capture, Layout, LayoutError, Side, align};
 use futures_util::StreamExt;
 
 const FIXTURES: [&str; 3] = ["headless-2mon", "headless-3mon-scaled", "thinkpad-dock"];
@@ -58,7 +58,7 @@ fn verify_changes_nothing_and_persistent_does() {
         let state = read_state(&mock.proxy).await.unwrap();
         // Align Meta-1 to Meta-0: the guide lines of both monitors meet at y=500.
         let capture = Capture {
-            axis: Axis::Y,
+            side: Side::Right,
             reference_pos: 500,
             target_pos: 280,
         };
@@ -200,7 +200,7 @@ fn dry_run_reports_layout_and_verify_result() {
         let args = DryRunArgs {
             target: "Meta-1".into(),
             reference: "Meta-0".into(),
-            axis: Axis::Y,
+            side: Side::Right,
             value: 100,
             reference_pos: Some(300),
         };

@@ -30,7 +30,7 @@ pub enum View {
 
 impl Default for View {
     fn default() -> Self {
-        Self::Reference(ReferenceGuide::new((0, 0), None))
+        Self::Reference(ReferenceGuide::new((0, 0)))
     }
 }
 
@@ -308,6 +308,14 @@ impl DaGuideCanvas {
         }
     }
 
+    /// Space: start the guide line or go to the next box (target view only).
+    pub fn next_edge(&self) {
+        if let View::Target(guide) = &mut *self.imp().view.borrow_mut() {
+            guide.next_edge();
+        }
+        self.changed();
+    }
+
     /// The current guide line, if any (target view only).
     pub fn line(&self) -> Option<Line> {
         match &*self.imp().view.borrow() {
@@ -356,27 +364,23 @@ impl DaGuideCanvas {
 
     fn scrolled(&self, dx: f64, dy: f64, shift: bool) {
         let picked = match &*self.imp().view.borrow() {
-            View::Target(guide) => guide
-                .line()
-                .map(|l| l.axis)
-                .or_else(|| guide.axes().last())
-                .map(|axis| {
-                    // The wheel scrolls vertically. A vertical guide line also takes it, so a
-                    // plain mouse can move both. With Shift, GTK may report the wheel as
-                    // horizontal.
-                    let delta = match axis {
-                        Axis::Y if dy != 0.0 => dy,
-                        Axis::Y => dx,
-                        Axis::X if dx != 0.0 => dx,
-                        Axis::X => dy,
-                    };
-                    (axis, delta)
-                }),
+            View::Target(guide) => {
+                let axis = guide
+                    .line()
+                    .map_or(guide.default_edge().axis(), |l| l.axis());
+                // The wheel scrolls vertically. A vertical guide line also takes it, so a plain
+                // mouse can move both. With Shift, GTK may report the wheel as horizontal.
+                let delta = match axis {
+                    Axis::Y if dy != 0.0 => dy,
+                    Axis::Y => dx,
+                    Axis::X if dx != 0.0 => dx,
+                    Axis::X => dy,
+                };
+                Some((axis, delta))
+            }
             // The line under the pointer takes the wheel; else the vertical wheel moves the
-            // horizontal line and the horizontal wheel the vertical one. A line that is not
-            // used for this relation is skipped.
-            View::Reference(guide) => guides::scroll_axis(self.imp().hover_line.get(), dx, dy)
-                .filter(|&(axis, _)| guide.is_used(axis)),
+            // horizontal line and the horizontal wheel the vertical one.
+            View::Reference(_) => guides::scroll_axis(self.imp().hover_line.get(), dx, dy),
         };
         let Some((axis, delta)) = picked else {
             return;
@@ -425,15 +429,9 @@ impl DaGuideCanvas {
         match &*self.imp().view.borrow() {
             View::Reference(guide) => {
                 for axis in [Axis::Y, Axis::X] {
-                    // A line that does not count for this relation is only shown, dimmed.
-                    let color = if guide.is_used(axis) {
-                        blue
-                    } else {
-                        with_alpha(&blue, if high_contrast { 0.6 } else { 0.35 })
-                    };
                     fill_rect(
                         snapshot,
-                        &color,
+                        &blue,
                         &guides::line_across(axis, guide.local(axis), w, h, scale, thickness),
                     );
                 }
@@ -455,7 +453,7 @@ impl DaGuideCanvas {
                     fill_rect(snapshot, &orange, &rect);
                 }
                 if let Some(line) = guide.line() {
-                    let text = guides::readout_text(line.axis, line.value);
+                    let text = guides::readout_text(line);
                     self.draw_pill(snapshot, &text, &orange, |pw, ph| {
                         guide.readout(pw, ph).map(|(_, x, y)| (x, y))
                     });
@@ -479,45 +477,32 @@ impl DaGuideCanvas {
             b.rect.h as f32,
         );
         let rounded = gsk::RoundedRect::from_rect(bounds, 10.0);
-        let (fill, outline, width) = if b.active {
-            let fill_alpha = if b.hovered { 0.38 } else { 0.18 };
-            (
-                with_alpha(color, fill_alpha),
-                with_alpha(color, 0.95),
-                if b.hovered || high_contrast { 3.0 } else { 2.0 },
-            )
-        } else {
-            (
-                with_alpha(fg, 0.06),
-                with_alpha(fg, if high_contrast { 0.8 } else { 0.30 }),
-                if high_contrast { 2.0 } else { 1.0 },
-            )
-        };
+        // The selected box (the one of the line) looks like the hovered one.
+        let strong = b.hovered || b.selected;
+        let fill = with_alpha(color, if strong { 0.38 } else { 0.18 });
+        let outline = with_alpha(color, 0.95);
+        let width = if strong || high_contrast { 3.0 } else { 2.0 };
         snapshot.push_rounded_clip(&rounded);
         snapshot.append_color(&fill, &bounds);
         snapshot.pop();
         snapshot.append_border(&rounded, &[width; 4], &[outline; 4]);
 
-        if !b.active {
-            let layout = self.create_pango_layout(None);
-            layout.set_markup(&format!(
-                "<span size='small'>{}</span>",
-                glib::markup_escape_text(&guides::inactive_box_text())
+        // The side of the reference that this box stands for, if it fits.
+        let layout = self.create_pango_layout(None);
+        layout.set_text(&guides::placement_text(b.edge.placement()));
+        layout.set_width(((b.rect.w - 16.0).max(1.0) * f64::from(pango::SCALE)) as i32);
+        layout.set_wrap(pango::WrapMode::WordChar);
+        layout.set_alignment(pango::Alignment::Center);
+        let (_, th) = layout.pixel_size();
+        if f64::from(th) < b.rect.h {
+            snapshot.save();
+            // The layout is as wide as the box (minus padding) and centers the text itself.
+            snapshot.translate(&graphene::Point::new(
+                (b.rect.x + 8.0) as f32,
+                (b.rect.y + (b.rect.h - f64::from(th)) / 2.0) as f32,
             ));
-            layout.set_width(((b.rect.w - 16.0).max(1.0) * f64::from(pango::SCALE)) as i32);
-            layout.set_wrap(pango::WrapMode::WordChar);
-            layout.set_alignment(pango::Alignment::Center);
-            let (_, th) = layout.pixel_size();
-            if f64::from(th) < b.rect.h {
-                snapshot.save();
-                // The layout is as wide as the box (minus padding) and centers the text itself.
-                snapshot.translate(&graphene::Point::new(
-                    (b.rect.x + 8.0) as f32,
-                    (b.rect.y + (b.rect.h - f64::from(th)) / 2.0) as f32,
-                ));
-                snapshot.append_layout(&layout, &with_alpha(fg, 0.75));
-                snapshot.restore();
-            }
+            snapshot.append_layout(&layout, &with_alpha(fg, if strong { 0.95 } else { 0.75 }));
+            snapshot.restore();
         }
     }
 

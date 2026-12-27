@@ -14,7 +14,7 @@ use zbus::fdo;
 
 use crate::dbus::display_config::{DisplayConfigProxy, Method, read_state};
 use crate::dbus::{LogicalMonitor, State};
-use crate::layout::{Axis, Capture, Layout, LayoutError, align};
+use crate::layout::{Axis, Capture, Layout, LayoutError, align, target_position};
 use crate::viewmodel::{WindowModel, fill};
 use gettextrs::gettext;
 
@@ -50,13 +50,13 @@ impl ApplyError {
         match self {
             Self::NotAdjacent { display } => fill(
                 gettext(
-                    "Cannot align. With this offset, {display} would no longer touch the other displays. Move it closer in Settings first, or pick a smaller offset.",
+                    "Cannot align. With this offset, {display} would no longer touch the other displays. Move it closer in Settings first, or pick a smaller offset or another side.",
                 ),
                 &[("display", display)],
             ),
             Self::Overlap { a, b } => fill(
                 gettext(
-                    "Cannot align. With this offset, {a} would overlap {b}. Pick a different offset.",
+                    "Cannot align. With this offset, {a} would overlap {b}. Pick a different offset or another side.",
                 ),
                 &[("a", a), ("b", b)],
             ),
@@ -229,12 +229,14 @@ pub enum ChangeStatus {
 pub struct LastChange {
     /// Name of the display that moved.
     pub target: String,
+    /// The free axis of the capture: the one that is shown when no position changed.
     pub axis: Axis,
-    /// Position of the target on the axis before and after, before normalization.
-    pub old: i32,
-    pub new: i32,
-    /// How far all displays moved on the axis in the normalization (0 or more).
-    pub shift: i32,
+    /// Position `(x, y)` of the target before and after, before normalization.
+    pub old: (i32, i32),
+    pub new: (i32, i32),
+    /// How far the other displays moved in the normalization, `(x, y)`: positive is right or
+    /// down, negative is left or up. `new + shift` is the final position of the target.
+    pub shift: (i32, i32),
     before: Fingerprint,
     applied: Fingerprint,
 }
@@ -249,29 +251,57 @@ fn signed(n: i32) -> String {
 }
 
 impl LastChange {
-    /// "DP-2: y 0 → −212 (normalized: the other displays moved down 212 px)"
+    /// "DP-2: y 0 → −212 (normalized: the other displays moved down 212 px)". Both axes:
+    /// "DP-2: x 0 → 4096, y 0 → 220 (normalized: the other displays moved left 2560 px and
+    /// down 220 px)".
     pub fn summary(&self) -> String {
-        let axis = match self.axis {
-            Axis::X => "x",
-            Axis::Y => "y",
+        let part = |axis: &str, old: i32, new: i32| {
+            fill(
+                gettext("{axis} {old} \u{2192} {new}"),
+                &[("axis", axis), ("old", &signed(old)), ("new", &signed(new))],
+            )
         };
-        let base = fill(
-            gettext("{display}: {axis} {old} \u{2192} {new}"),
-            &[
-                ("display", &self.target),
-                ("axis", axis),
-                ("old", &signed(self.old)),
-                ("new", &signed(self.new)),
-            ],
-        );
-        if self.shift == 0 {
-            return base;
+        let mut parts: Vec<String> = [("x", self.old.0, self.new.0), ("y", self.old.1, self.new.1)]
+            .into_iter()
+            .filter(|(_, old, new)| old != new)
+            .map(|(axis, old, new)| part(axis, old, new))
+            .collect();
+        if parts.is_empty() {
+            let (axis, old, new) = match self.axis {
+                Axis::X => ("x", self.old.0, self.new.0),
+                Axis::Y => ("y", self.old.1, self.new.1),
+            };
+            parts.push(part(axis, old, new));
         }
-        let note = match self.axis {
-            Axis::Y => gettext("normalized: the other displays moved down {n} px"),
-            Axis::X => gettext("normalized: the other displays moved right {n} px"),
+        let base = fill(
+            gettext("{display}: {changes}"),
+            &[("display", &self.target), ("changes", &parts.join(", "))],
+        );
+        let n = |v: i32| v.unsigned_abs().to_string();
+        let moves: Vec<String> = [
+            (
+                self.shift.0,
+                gettext("right {n} px"),
+                gettext("left {n} px"),
+            ),
+            (self.shift.1, gettext("down {n} px"), gettext("up {n} px")),
+        ]
+        .into_iter()
+        .filter(|(v, _, _)| *v != 0)
+        .map(|(v, positive, negative)| {
+            fill(if v > 0 { positive } else { negative }, &[("n", &n(v))])
+        })
+        .collect();
+        let moved = match moves.as_slice() {
+            [] => return base,
+            [one] => one.clone(),
+            [x, y, ..] => fill(gettext("{x} and {y}"), &[("x", x), ("y", y)]),
         };
-        format!("{base} ({})", fill(note, &[("n", &self.shift.to_string())]))
+        let note = fill(
+            gettext("normalized: the other displays moved {moved}"),
+            &[("moved", &moved)],
+        );
+        format!("{base} ({note})")
     }
 
     /// Text of the result row for a status. `None` when the row must go.
@@ -300,9 +330,9 @@ impl LastChange {
 
 struct Plan {
     after: Layout,
-    old: i32,
-    new: i32,
-    shift: i32,
+    old: (i32, i32),
+    new: (i32, i32),
+    shift: (i32, i32),
 }
 
 /// The local part: align, normalize and validate. No D-Bus.
@@ -324,13 +354,17 @@ fn plan(
             .ok_or_else(|| ApplyError::Failed(format!("unknown display {c}")))
     };
     let (t, r) = (index(target)?, index(reference)?);
-    let raw = i64::from(before.items[r].rect.pos(capture.axis)) + i64::from(capture.reference_pos)
-        - i64::from(capture.target_pos);
-    let normalized = i64::from(after.items[t].rect.pos(capture.axis));
+    let raw =
+        target_position(&before.items[r].rect, &before.items[t].rect, capture).map_err(failed)?;
+    let normalized = after.items[t].rect;
+    let shift = |normalized: i32, raw: i32| {
+        i32::try_from(i64::from(normalized) - i64::from(raw)).unwrap_or(i32::MAX)
+    };
+    let old = before.items[t].rect;
     Ok(Plan {
-        old: before.items[t].rect.pos(capture.axis),
-        new: i32::try_from(raw).unwrap_or(i32::MAX),
-        shift: i32::try_from((normalized - raw).max(0)).unwrap_or(i32::MAX),
+        old: (old.x, old.y),
+        new: raw,
+        shift: (shift(normalized.x, raw.0), shift(normalized.y, raw.1)),
         after,
     })
 }
@@ -408,7 +442,7 @@ pub async fn align_and_apply(
     }
     Ok(LastChange {
         target: name,
-        axis: capture.axis,
+        axis: capture.axis(),
         old: local.old,
         new: local.new,
         shift: local.shift,
@@ -440,4 +474,77 @@ pub async fn undo(proxy: &DisplayConfigProxy<'_>, change: &LastChange) -> Result
         "previous layout restored (persistent)"
     );
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn change(old: (i32, i32), new: (i32, i32), shift: (i32, i32), axis: Axis) -> LastChange {
+        let empty = Fingerprint(Vec::new());
+        LastChange {
+            target: "DP-2".into(),
+            axis,
+            old,
+            new,
+            shift,
+            before: empty.clone(),
+            applied: empty,
+        }
+    }
+
+    #[test]
+    fn summary_of_one_axis_is_as_before() {
+        let c = change((0, 0), (0, -212), (0, 212), Axis::Y);
+        assert_eq!(
+            c.summary(),
+            "DP-2: y 0 \u{2192} \u{2212}212 (normalized: the other displays moved down 212 px)"
+        );
+        let c = change((10, 0), (30, 0), (5, 0), Axis::X);
+        assert_eq!(
+            c.summary(),
+            "DP-2: x 10 \u{2192} 30 (normalized: the other displays moved right 5 px)"
+        );
+        assert_eq!(
+            change((0, 5), (0, 220), (0, 0), Axis::Y).summary(),
+            "DP-2: y 5 \u{2192} 220"
+        );
+    }
+
+    #[test]
+    fn summary_of_both_axes() {
+        let c = change((0, 0), (4096, 220), (0, 0), Axis::Y);
+        assert_eq!(c.summary(), "DP-2: x 0 \u{2192} 4096, y 0 \u{2192} 220");
+        let c = change((0, 0), (4096, -220), (-2560, 220), Axis::Y);
+        assert_eq!(
+            c.summary(),
+            "DP-2: x 0 \u{2192} 4096, y 0 \u{2192} \u{2212}220 (normalized: the other displays moved left 2560 px and down 220 px)"
+        );
+    }
+
+    #[test]
+    fn summary_with_a_negative_shift() {
+        let c = change((0, 0), (4096, 0), (-2560, 0), Axis::Y);
+        assert_eq!(
+            c.summary(),
+            "DP-2: x 0 \u{2192} 4096 (normalized: the other displays moved left 2560 px)"
+        );
+        let c = change((0, 700), (0, 0), (0, -700), Axis::X);
+        assert_eq!(
+            c.summary(),
+            "DP-2: y 700 \u{2192} 0 (normalized: the other displays moved up 700 px)"
+        );
+    }
+
+    #[test]
+    fn summary_without_a_change_shows_the_free_axis() {
+        assert_eq!(
+            change((7, 9), (7, 9), (0, 0), Axis::X).summary(),
+            "DP-2: x 7 \u{2192} 7"
+        );
+        assert_eq!(
+            change((7, 9), (7, 9), (0, 0), Axis::Y).summary(),
+            "DP-2: y 9 \u{2192} 9"
+        );
+    }
 }

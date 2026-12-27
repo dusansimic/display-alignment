@@ -10,7 +10,7 @@ mod validate;
 
 use std::fmt;
 
-pub use geometry::{Axis, Rect, Side, adjacent, logical_size, overlaps, relation};
+pub use geometry::{Axis, Rect, Side, adjacent, closest_side, logical_size, overlaps, relation};
 pub use validate::validate;
 
 use crate::dbus::model::{LogicalMonitor, State};
@@ -28,14 +28,22 @@ pub struct Layout {
     pub items: Vec<Item>,
 }
 
-/// What the user measured with the guide lines, in local layout coordinates of each monitor.
-/// For the axis `Y`, the lines are horizontal and `reference_pos` is `ry`, `target_pos` is `ty`.
-/// For the axis `X`, the lines are vertical and the values are `rx` and `tx`.
+/// What the user measured with the guide lines, in local layout coordinates of each monitor,
+/// and where the target goes. `side` is the side of the reference where the target ends up. On
+/// the free axis (`Y` for left / right, `X` for above / below) the lines are `reference_pos`
+/// (`ry` or `rx`) and `target_pos` (`ty` or `tx`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Capture {
-    pub axis: Axis,
+    pub side: Side,
     pub reference_pos: i32,
     pub target_pos: i32,
+}
+
+impl Capture {
+    /// The axis of the guide lines.
+    pub fn axis(self) -> Axis {
+        self.side.free_axis()
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -163,12 +171,31 @@ pub(crate) fn min_position(items: &[Item]) -> (i32, i32) {
     (min_x, min_y)
 }
 
-/// Move the target so that the guide line on it meets the guide line on the reference.
-///
-/// With `Capture { axis: Y, reference_pos: ry, target_pos: ty }` the new target position is
-/// `T.y' = R.y + ry - ty`; for the axis `X` it is `T.x' = R.x + rx - tx`. All other monitors
-/// stay where they are. The result is normalized (min x and y are 0) but **not** validated:
-/// call [`Layout::validate`] and show its error to the user instead of applying.
+/// Position of the target before the normalization: touching the reference on `capture.side`,
+/// with the guide lines on the free axis at the same place. For `Right` it is
+/// `T.x' = R.x + R.w` and `T.y' = R.y + ry - ty`; `Left` has `T.x' = R.x - T.w`, `Below`
+/// `T.y' = R.y + R.h` and `Above` `T.y' = R.y - T.h`, with `T.x' = R.x + rx - tx` for the last two.
+pub fn target_position(
+    reference: &Rect,
+    target: &Rect,
+    capture: Capture,
+) -> Result<(i32, i32), LayoutError> {
+    let free = i64::from(reference.pos(capture.axis())) + i64::from(capture.reference_pos)
+        - i64::from(capture.target_pos);
+    let (x, y) = match capture.side {
+        Side::Right => (reference.right(), free),
+        Side::Left => (i64::from(reference.x) - i64::from(target.w), free),
+        Side::Below => (free, reference.bottom()),
+        Side::Above => (free, i64::from(reference.y) - i64::from(target.h)),
+    };
+    let fit = |v: i64| i32::try_from(v).map_err(|_| LayoutError::OutOfRange);
+    Ok((fit(x)?, fit(y)?))
+}
+
+/// Move the target to the wanted side of the reference so that the guide line on it meets the
+/// guide line on the reference, see [`target_position()`]. All other monitors stay where they
+/// are. The result is normalized (min x and y are 0) but **not** validated: call
+/// [`Layout::validate`] and show its error to the user instead of applying.
 ///
 /// `target` and `reference` are connector names. A mirrored group is found by any of its
 /// connectors.
@@ -189,11 +216,9 @@ pub fn align(
         return Err(LayoutError::SameMonitor(target.to_owned()));
     }
     let mut layout = Layout::from_state(state)?;
-    let reference_start = layout.items[r].rect.pos(capture.axis);
-    let new_pos = i64::from(reference_start) + i64::from(capture.reference_pos)
-        - i64::from(capture.target_pos);
-    let new_pos = i32::try_from(new_pos).map_err(|_| LayoutError::OutOfRange)?;
-    layout.items[t].rect = layout.items[t].rect.with_pos(capture.axis, new_pos);
+    let (x, y) = target_position(&layout.items[r].rect, &layout.items[t].rect, capture)?;
+    layout.items[t].rect.x = x;
+    layout.items[t].rect.y = y;
     layout.normalize();
     Ok(layout)
 }
@@ -250,7 +275,7 @@ mod tests {
         assert_eq!(rects(&before), [(0, 0, 2560, 1440), (2560, 0, 1536, 960)]);
         assert_eq!(relation_in_state(&s, t, r), Ok(Some(Side::Left)));
         let capture = Capture {
-            axis: Axis::Y,
+            side: Side::Left,
             reference_pos: 480,
             target_pos: 700,
         };
@@ -271,7 +296,7 @@ mod tests {
             Ok(Some(Side::Below))
         );
         let c = Capture {
-            axis: Axis::X,
+            side: Side::Below,
             reference_pos: 1000,
             target_pos: 300,
         };
@@ -286,27 +311,124 @@ mod tests {
         let s = worked_example();
         // Move Meta-0 down by 1000: Meta-1 spans y 0..960 and Meta-0 starts at 1000 -> gap.
         let c = Capture {
-            axis: Axis::Y,
+            side: Side::Left,
             reference_pos: 0,
             target_pos: -1000,
         };
         let l = align(&s, "Meta-0", "Meta-1", c).unwrap();
         assert_eq!(l.validate(), Err(LayoutError::NotConnected { index: 1 }));
-        // Move Meta-0 to x=1560: it overlaps Meta-1.
-        let c = Capture {
-            axis: Axis::X,
-            reference_pos: 0,
-            target_pos: 1000,
+    }
+
+    /// Meta-0 is the target, Meta-1 the reference; the lines are at 480 and 700 on the
+    /// free axis. Both are side by side at the start (Meta-0 left of Meta-1).
+    #[test]
+    fn align_to_each_side_from_side_by_side() {
+        let s = worked_example();
+        let positions = |side, (ref_pos, target_pos)| {
+            let c = Capture {
+                side,
+                reference_pos: ref_pos,
+                target_pos,
+            };
+            let l = align(&s, "Meta-0", "Meta-1", c).unwrap();
+            assert_eq!(l.validate(), Ok(()), "{side:?}");
+            let (t, r) = (l.items[0].rect, l.items[1].rect);
+            assert_eq!(relation(&t, &r), Some(side));
+            l.positions()
         };
-        let l = align(&s, "Meta-0", "Meta-1", c).unwrap();
+        assert_eq!(positions(Side::Left, (480, 700)), [(0, 0), (2560, 220)]);
+        // T = (4096, -220), R = (2560, 0): everything moves by (-2560, +220).
+        assert_eq!(positions(Side::Right, (480, 700)), [(1536, 0), (0, 220)]);
+        // T = (2560 + 768 - 1000, -1440).
+        assert_eq!(positions(Side::Above, (768, 1000)), [(0, 0), (232, 1440)]);
+        assert_eq!(positions(Side::Below, (768, 1000)), [(0, 960), (232, 0)]);
+    }
+
+    #[test]
+    fn align_a_target_that_is_not_a_neighbor() {
+        // DP-7 (1920 wide) is not next to eDP-1: DP-9 is between them. Put it right of eDP-1.
+        let s = fixture("thinkpad-dock");
+        let c = Capture {
+            side: Side::Right,
+            reference_pos: 600,
+            target_pos: 0,
+        };
+        assert_eq!(relation_in_state(&s, "DP-7", "eDP-1"), Ok(None));
+        let l = align(&s, "DP-7", "eDP-1", c).unwrap();
+        // DP-7 goes to (6400, 1307); DP-9 at x = 1920 is the leftmost.
+        assert_eq!(l.positions(), [(2560, 707), (0, 0), (4480, 1307)]);
+        assert_eq!(l.validate(), Ok(()));
+    }
+
+    #[test]
+    fn moving_the_middle_display_disconnects_the_last_one() {
+        let s = fixture("headless-3mon-scaled");
+        let c = Capture {
+            side: Side::Above,
+            reference_pos: 0,
+            target_pos: 0,
+        };
+        // Meta-1 goes above Meta-0: Meta-2 is not next to anything any more.
+        let l = align(&s, "Meta-1", "Meta-0", c).unwrap();
+        assert_eq!(l.validate(), Err(LayoutError::NotConnected { index: 2 }));
+    }
+
+    #[test]
+    fn moving_onto_a_third_display_overlaps_it() {
+        let s = fixture("headless-3mon-scaled");
+        let c = Capture {
+            side: Side::Left,
+            reference_pos: 0,
+            target_pos: 0,
+        };
+        // Meta-0 (2560 wide) left of Meta-2 (x = 4480) is at x = 1920, on top of Meta-1.
+        let l = align(&s, "Meta-0", "Meta-2", c).unwrap();
         assert_eq!(l.validate(), Err(LayoutError::Overlap { a: 0, b: 1 }));
+    }
+
+    #[test]
+    fn target_position_checks_both_axes() {
+        let reference = Rect {
+            x: i32::MAX - 5,
+            y: 0,
+            w: 10,
+            h: 10,
+        };
+        let target = Rect {
+            x: 0,
+            y: 0,
+            w: 4,
+            h: 4,
+        };
+        let capture = |side| Capture {
+            side,
+            reference_pos: 0,
+            target_pos: 0,
+        };
+        // The contact axis does not fit.
+        assert_eq!(
+            target_position(&reference, &target, capture(Side::Right)),
+            Err(LayoutError::OutOfRange)
+        );
+        assert_eq!(
+            target_position(&reference, &target, capture(Side::Left)),
+            Ok((i32::MAX - 9, 0))
+        );
+        assert_eq!(
+            target_position(&reference, &target, capture(Side::Below)),
+            Ok((i32::MAX - 5, 10))
+        );
+        assert_eq!(
+            target_position(&reference, &target, capture(Side::Above)),
+            Ok((i32::MAX - 5, -4))
+        );
     }
 
     #[test]
     fn align_errors() {
         let s = fixture("headless-2mon");
         let c = Capture {
-            axis: Axis::Y,
+            side: Side::Left,
             reference_pos: 0,
             target_pos: 0,
         };
@@ -323,7 +445,7 @@ mod tests {
             Err(LayoutError::SameMonitor("Meta-0".into()))
         );
         let big = Capture {
-            axis: Axis::Y,
+            side: Side::Left,
             reference_pos: i32::MAX,
             target_pos: i32::MIN,
         };
@@ -341,7 +463,7 @@ mod tests {
     fn align_with_zero_offset_changes_nothing() {
         let s = fixture("headless-3mon-scaled");
         let c = Capture {
-            axis: Axis::Y,
+            side: Side::Left,
             reference_pos: 100,
             target_pos: 100,
         };
@@ -355,7 +477,7 @@ mod tests {
         // Make the line at y=1000 on DP-9 meet y=0 on eDP-1: eDP-1.y' = 0 + 1000 - 0 = 1000.
         let s = fixture("thinkpad-dock");
         let c = Capture {
-            axis: Axis::Y,
+            side: Side::Right,
             reference_pos: 1000,
             target_pos: 0,
         };
@@ -365,7 +487,7 @@ mod tests {
         assert_eq!(l.validate(), Ok(()));
         // DP-9.y' = 645 + 0 + 700 = 1345; DP-7 (y=645) is the top, so all shift up by 645.
         let c = Capture {
-            axis: Axis::Y,
+            side: Side::Right,
             reference_pos: 0,
             target_pos: -700,
         };
@@ -576,10 +698,32 @@ mod tests {
             ry in 0..960i32, ty in 0..1440i32,
         ) {
             let s = worked_example();
-            let c = Capture { axis: Axis::Y, reference_pos: ry, target_pos: ty };
+            let c = Capture { side: Side::Left, reference_pos: ry, target_pos: ty };
             let l = align(&s, "Meta-0", "Meta-1", c).unwrap();
             // Global y of the line on each monitor is equal (after the common shift).
             prop_assert_eq!(l.items[0].rect.y + ty, l.items[1].rect.y + ry);
+        }
+
+        /// For every side and any lines inside the windows, the target touches the reference
+        /// on that side and the lines meet.
+        #[test]
+        fn align_touches_the_reference_on_the_wanted_side(
+            side in prop::sample::select(vec![Side::Left, Side::Right, Side::Above, Side::Below]),
+            a in 0..100_000i32, b in 0..100_000i32,
+        ) {
+            let s = worked_example();
+            let (t, r) = (Rect { x: 0, y: 0, w: 2560, h: 1440 }, Rect { x: 2560, y: 0, w: 1536, h: 960 });
+            let axis = side.free_axis();
+            let (reference_pos, target_pos) = match axis {
+                Axis::X => (a % r.w, b % t.w),
+                Axis::Y => (a % r.h, b % t.h),
+            };
+            let c = Capture { side, reference_pos, target_pos };
+            let l = align(&s, "Meta-0", "Meta-1", c).unwrap();
+            let (lt, lr) = (l.items[0].rect, l.items[1].rect);
+            prop_assert_eq!(relation(&lt, &lr), Some(side));
+            prop_assert_eq!(lt.pos(axis) + target_pos, lr.pos(axis) + reference_pos);
+            prop_assert_eq!(l.validate(), Ok(()));
         }
     }
 }

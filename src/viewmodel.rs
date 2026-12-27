@@ -233,9 +233,9 @@ impl WindowModel {
         })
     }
 
-    /// Start needs two different displays that share an edge: `align()` has no free axis otherwise.
+    /// Start needs two different displays. They do not have to share an edge.
     pub fn can_start(&self) -> bool {
-        self.start_pair().is_some() && self.side().is_some()
+        self.start_pair().is_some()
     }
 
     /// Relation of the target to the reference, if they share an edge.
@@ -262,24 +262,28 @@ impl WindowModel {
         let names: Vec<(&str, &str)> = names.iter().map(|(k, v)| (*k, v.as_str())).collect();
         Some(match self.side() {
             Some(Side::Right) => fill(
-                gettext("{target} is right of {reference}. Its vertical position will change."),
+                gettext(
+                    "{target} is right of {reference}. The box that you click sets its new side.",
+                ),
                 &names,
             ),
             Some(Side::Left) => fill(
-                gettext("{target} is left of {reference}. Its vertical position will change."),
+                gettext(
+                    "{target} is left of {reference}. The box that you click sets its new side.",
+                ),
                 &names,
             ),
             Some(Side::Above) => fill(
-                gettext("{target} is above {reference}. Its horizontal position will change."),
+                gettext("{target} is above {reference}. The box that you click sets its new side."),
                 &names,
             ),
             Some(Side::Below) => fill(
-                gettext("{target} is below {reference}. Its horizontal position will change."),
+                gettext("{target} is below {reference}. The box that you click sets its new side."),
                 &names,
             ),
             None => fill(
                 gettext(
-                    "{target} does not share an edge with {reference}. Choose a reference display that is next to it.",
+                    "{target} does not share an edge with {reference}. The box that you click sets on which side it goes.",
                 ),
                 &names,
             ),
@@ -460,19 +464,19 @@ mod tests {
     }
 
     #[test]
-    fn banner_names_the_side_and_the_axis() {
+    fn banner_names_the_side() {
         let mut m = model("headless-3mon-scaled");
         // Meta-1 is right of Meta-0.
         assert_eq!(m.side(), Some(Side::Right));
         assert_eq!(
             m.info().unwrap(),
-            "MetaVendor (Meta-1) is right of MetaVendor (Meta-0). Its vertical position will change."
+            "MetaVendor (Meta-1) is right of MetaVendor (Meta-0). The box that you click sets its new side."
         );
         m.select_target("Meta-0");
         m.select_reference("Meta-1");
         assert_eq!(m.side(), Some(Side::Left));
         assert!(m.info().unwrap().contains("is left of"));
-        assert!(m.info().unwrap().contains("vertical"));
+        assert!(m.info().unwrap().contains("sets its new side"));
     }
 
     #[test]
@@ -485,7 +489,7 @@ mod tests {
         m.apply(Ok(&state));
         assert_eq!(m.side(), Some(Side::Below));
         assert!(m.info().unwrap().contains("is below"));
-        assert!(m.info().unwrap().contains("horizontal"));
+        assert!(m.info().unwrap().contains("sets its new side"));
     }
 
     #[test]
@@ -496,10 +500,10 @@ mod tests {
         assert_eq!(m.side(), None);
         assert_eq!(
             m.info().unwrap(),
-            "Ancor Communications Inc 23\" does not share an edge with Built-in display. Choose a reference display that is next to it."
+            "Ancor Communications Inc 23\" does not share an edge with Built-in display. The box that you click sets on which side it goes."
         );
-        // Not neighbors: there is no free axis, so Start is disabled.
-        assert!(!m.can_start());
+        // Displays that do not touch can still be aligned.
+        assert!(m.can_start());
     }
 
     #[test]
