@@ -31,13 +31,19 @@ filter_commits = false
 topo_order = false
 sort_commits = "oldest"
 tag_pattern = "^v(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$"
+# The notes are for users: only changes they can see. Internal work (the P0
+# spike, docs, refactoring, tooling) is skipped. Single internal commits are
+# listed by SHA in .cliffignore.
+commit_preprocessors = [
+  # Plan phase markers such as "(P4)" mean nothing to users.
+  { pattern = '\s*\(P[0-9]+\)', replace = "" },
+]
 commit_parsers = [
+  { message = "^[a-z]+\\(spike\\)", skip = true },
   { message = "^feat", group = "Features" },
   { message = "^fix", group = "Bug fixes" },
   { message = "^perf", group = "Performance" },
-  { message = "^refactor", group = "Refactoring" },
-  { message = "^docs", group = "Documentation" },
-  { message = "^(build|ci|chore|test|style)", skip = true },
+  { message = "^(refactor|docs|build|ci|chore|test|style)", skip = true },
 ]
 
 [bump]

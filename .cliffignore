@@ -1,0 +1,6 @@
+# Commits that git-cliff leaves out of the release notes (internal work).
+# One full SHA per line.
+# feat: add P1 project scaffold with Meson, Cargo and CI
+0535879f277e0d594f788f4140aa4a4b547092f9
+# feat: add Mutter DisplayConfig D-Bus layer and layout model
+835f25afcbbe9e92dccb980fe82b932eb2782379
