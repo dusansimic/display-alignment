@@ -17,8 +17,8 @@ use gtk::{gdk, glib, prelude::*};
 use display_alignment::{
     apply::displays_changed_text,
     dbus::{State, read_state},
-    guides::{self, ReferenceGuide, TargetGuide},
-    layout::{Axis, Capture, relation},
+    guides::{self, Edge, ReferenceGuide, TargetGuide},
+    layout::{Axis, Capture, closest_side},
     viewmodel::{DisplayEntry, displays_of, fill},
 };
 
@@ -166,7 +166,7 @@ async fn open(
     };
 
     let (t, r) = (find(&state, target)?, find(&state, reference)?);
-    let side = relation(&t.entry.rect, &r.entry.rect);
+    let side = closest_side(&t.entry.rect, &r.entry.rect);
 
     let app = window
         .application()
@@ -190,18 +190,18 @@ async fn open(
         &app,
         &r_monitor,
         &guides::reference_title(&r.entry.name),
-        &guides::reference_hint(side),
+        &guides::reference_hint(),
         &guides::reference_description(&r.entry.name),
-        View::Reference(ReferenceGuide::new((r.entry.rect.w, r.entry.rect.h), side)),
+        View::Reference(ReferenceGuide::new((r.entry.rect.w, r.entry.rect.h))),
         r.scale,
     );
     let target_overlay = DaOverlayWindow::new(
         &app,
         &t_monitor,
         &guides::target_title(&t.entry.name),
-        &guides::target_hint(side),
+        &guides::target_hint(),
         &guides::target_description(&t.entry.name),
-        View::Target(TargetGuide::new(side)),
+        View::Target(TargetGuide::new(Edge::for_placement(side))),
         t.scale,
     );
 
@@ -253,6 +253,10 @@ async fn open(
                 OverlayEvent::Confirm => session.target_overlay.confirm(),
                 OverlayEvent::ResetReference => session.reference_overlay.reset_reference(),
                 OverlayEvent::SwitchDisplay => session.set_active(!session.keys_to_target.get()),
+                OverlayEvent::NextEdge => {
+                    session.set_active(true);
+                    session.target_overlay.next_edge();
+                }
                 OverlayEvent::Interact => session.set_active(is_target),
             }
         });
@@ -285,7 +289,7 @@ async fn open(
     });
     glib::g_message!(
         "display-alignment",
-        "alignment started: target {} ({}), reference {} ({}), relation {:?}",
+        "alignment started: target {} ({}), reference {} ({}), closest side {:?}",
         t.entry.connector,
         t.entry.name,
         r.entry.connector,
@@ -357,20 +361,21 @@ impl Session {
 
     fn finish_captured(self: &Rc<Self>, line: guides::Line) {
         let overlay = &self.target_overlay;
+        let axis = line.axis();
         let target_pos = line_to_layout(line, overlay.local_size(), self.target_layout);
         // The reference line is at the center unless the user moved it.
         let reference_pos = self
             .reference_overlay
-            .reference_pos(line.axis)
+            .reference_pos(axis)
             .unwrap_or_else(|| {
-                let size = match line.axis {
+                let size = match axis {
                     Axis::X => self.reference_layout.0,
                     Axis::Y => self.reference_layout.1,
                 };
                 guides::reference_center(size)
             });
         let capture = Capture {
-            axis: line.axis,
+            side: line.edge.placement(),
             reference_pos,
             target_pos,
         };

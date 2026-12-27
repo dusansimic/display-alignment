@@ -16,6 +16,7 @@
     <ul>
       <li>Layout preview of all connected displays, drawn to scale</li>
       <li>Overlays with a guide line on the reference and the target display</li>
+      <li>Four edge boxes on the target display: the box you use sets the side of the reference where the display goes</li>
       <li>Move the guide line with the pointer, the mouse wheel or the arrow keys</li>
       <li>Choose the reference height by dragging the reference line</li>
       <li>Works with the keyboard alone, and with high-contrast mode</li>

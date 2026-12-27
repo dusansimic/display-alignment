@@ -66,6 +66,13 @@ pub fn shortcuts_dialog() -> adw::ShortcutsDialog {
                     "Up Down Left Right",
                 ),
                 (
+                    gettext("Next Box"),
+                    Some(gettext(
+                        "Move the guide line to the next box of the display to align",
+                    )),
+                    "space",
+                ),
+                (
                     gettext("Switch Between the Displays"),
                     Some(gettext("Choose which line the arrow keys move")),
                     "Tab",

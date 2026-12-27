@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: BSD-2-Clause
-//! Debug command `--dry-run-align <target> <ref> <axis> <value> [ref-pos]`.
+//! Debug command `--dry-run-align <target> <ref> <side> <value> [ref-pos]`.
 //!
 //! It reads the state, calculates the new layout like the alignment session will do, validates
 //! it locally and asks Mutter to verify it (`ApplyMonitorsConfig` method 0). It never applies.
@@ -7,16 +7,16 @@
 use std::fmt::Write as _;
 
 use crate::dbus::{DisplayConfigProxy, State, display_config::Method, read_state};
-use crate::layout::{Axis, Capture, Layout, LayoutError, align, logical_monitor_size};
+use crate::layout::{Axis, Capture, Layout, LayoutError, Side, align, logical_monitor_size};
 
 /// The command line flag.
 pub const FLAG: &str = "--dry-run-align";
 
 pub const USAGE: &str = concat!(
-    "Usage: display-alignment --dry-run-align <target> <ref> <axis> <value> [ref-pos]\n",
+    "Usage: display-alignment --dry-run-align <target> <ref> <side> <value> [ref-pos]\n",
     "  <target>   connector of the display to move (for example DP-1)\n",
     "  <ref>      connector of the reference display\n",
-    "  <axis>     x or y: the axis of the position that changes\n",
+    "  <side>     left, right, above or below: where the target goes, seen from the reference\n",
     "  <value>    guide line position on the target, in layout pixels from its own top-left\n",
     "  [ref-pos]  guide line position on the reference (default: the middle of the reference)\n",
     "Prints the new layout and the result of Mutter's verify call. Nothing is applied.",
@@ -26,7 +26,7 @@ pub const USAGE: &str = concat!(
 pub struct DryRunArgs {
     pub target: String,
     pub reference: String,
-    pub axis: Axis,
+    pub side: Side,
     pub value: i32,
     pub reference_pos: Option<i32>,
 }
@@ -36,10 +36,16 @@ pub fn parse_dry_run_args(args: &[String]) -> Result<DryRunArgs, String> {
     if !(4..=5).contains(&args.len()) {
         return Err(format!("expected 4 or 5 arguments, got {}", args.len()));
     }
-    let axis = match args[2].to_ascii_lowercase().as_str() {
-        "x" => Axis::X,
-        "y" => Axis::Y,
-        other => return Err(format!("axis must be x or y, got {other:?}")),
+    let side = match args[2].to_ascii_lowercase().as_str() {
+        "left" => Side::Left,
+        "right" => Side::Right,
+        "above" => Side::Above,
+        "below" => Side::Below,
+        other => {
+            return Err(format!(
+                "side must be left, right, above or below, got {other:?}"
+            ));
+        }
     };
     let number = |s: &str| {
         s.parse::<i32>()
@@ -48,7 +54,7 @@ pub fn parse_dry_run_args(args: &[String]) -> Result<DryRunArgs, String> {
     Ok(DryRunArgs {
         target: args[0].clone(),
         reference: args[1].clone(),
-        axis,
+        side,
         value: number(&args[3])?,
         reference_pos: args.get(4).map(|s| number(s)).transpose()?,
     })
@@ -86,13 +92,13 @@ pub async fn dry_run_align(
         .ok_or_else(|| LayoutError::UnknownMonitor(args.reference.clone()).to_string())?;
     let reference_pos = args.reference_pos.unwrap_or_else(|| {
         let rect = current.items[reference_index].rect;
-        match args.axis {
+        match args.side.free_axis() {
             Axis::X => rect.w / 2,
             Axis::Y => rect.h / 2,
         }
     });
     let capture = Capture {
-        axis: args.axis,
+        side: args.side,
         reference_pos,
         target_pos: args.value,
     };
@@ -104,8 +110,8 @@ pub async fn dry_run_align(
     text.push_str(&describe(&state, &current));
     let _ = writeln!(
         text,
-        "Align {} to {}: axis {:?}, reference line at {}, guide line at {}",
-        args.target, args.reference, args.axis, reference_pos, args.value
+        "Align {} to {}: side {:?}, reference line at {}, guide line at {}",
+        args.target, args.reference, args.side, reference_pos, args.value
     );
     let _ = writeln!(text, "New layout:");
     text.push_str(&describe(&state, &aligned));
@@ -168,28 +174,28 @@ mod tests {
     #[test]
     fn parses_arguments() {
         assert_eq!(
-            parse_dry_run_args(&s(&["DP-1", "eDP-1", "y", "700"])),
+            parse_dry_run_args(&s(&["DP-1", "eDP-1", "left", "700"])),
             Ok(DryRunArgs {
                 target: "DP-1".into(),
                 reference: "eDP-1".into(),
-                axis: Axis::Y,
+                side: Side::Left,
                 value: 700,
                 reference_pos: None,
             })
         );
-        let with_ref = parse_dry_run_args(&s(&["a", "b", "X", "-5", "9"])).unwrap();
+        let with_ref = parse_dry_run_args(&s(&["a", "b", "ABOVE", "-5", "9"])).unwrap();
         assert_eq!(
-            (with_ref.axis, with_ref.value, with_ref.reference_pos),
-            (Axis::X, -5, Some(9))
+            (with_ref.side, with_ref.value, with_ref.reference_pos),
+            (Side::Above, -5, Some(9))
         );
     }
 
     #[test]
     fn rejects_bad_arguments() {
-        assert!(parse_dry_run_args(&s(&["a", "b", "y"])).is_err());
-        assert!(parse_dry_run_args(&s(&["a", "b", "z", "1"])).is_err());
-        assert!(parse_dry_run_args(&s(&["a", "b", "y", "one"])).is_err());
-        assert!(parse_dry_run_args(&s(&["a", "b", "y", "1", "two"])).is_err());
-        assert!(parse_dry_run_args(&s(&["a", "b", "y", "1", "2", "3"])).is_err());
+        assert!(parse_dry_run_args(&s(&["a", "b", "left"])).is_err());
+        assert!(parse_dry_run_args(&s(&["a", "b", "x", "1"])).is_err());
+        assert!(parse_dry_run_args(&s(&["a", "b", "right", "one"])).is_err());
+        assert!(parse_dry_run_args(&s(&["a", "b", "right", "1", "two"])).is_err());
+        assert!(parse_dry_run_args(&s(&["a", "b", "right", "1", "2", "3"])).is_err());
     }
 }

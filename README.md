@@ -18,7 +18,8 @@ Two displays with a different pixel density (for example 1080p and 1440p, or two
 
 1. The app reads the display layout from `org.gnome.Mutter.DisplayConfig` on the session bus (`GetCurrentState`). Mutter is the compositor of GNOME Shell.
 2. It draws a layout preview and opens full-screen overlay windows with a guide line on the two displays.
-3. When you click, it calculates the new layout. All other displays keep their positions. The app checks the layout locally and asks Mutter to verify it (`ApplyMonitorsConfig` with method 0, which changes nothing).
+   The overlay on the display to align has four boxes, one on each edge. The box that you use is the edge of this display that will touch the reference. It also sets the side: the bottom box puts the display above the reference, the top box puts it below, the right box puts it left of the reference, and the left box puts it right of the reference. Each box shows its side. The displays do not need to share an edge before you start.
+3. When you click, it calculates the new layout. The display to align moves to the chosen side, and the guide lines meet. All other displays keep their positions. If the result overlaps a display or leaves one apart, the app refuses it and tells you why. The app checks the layout locally and asks Mutter to verify it (`ApplyMonitorsConfig` with method 0, which changes nothing).
 4. It then applies the layout with `ApplyMonitorsConfig` (persistent). GNOME Shell shows its own "Keep changes?" dialog with a 20 second timer. "Keep Changes" keeps the layout. "Revert Settings", or no answer, brings the old layout back. The app detects a revert and shows it.
 5. "Undo" in the window applies the old layout again, with the same dialog.
 

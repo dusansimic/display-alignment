@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: BSD-2-Clause
-//! Logic of the alignment overlays, with no GTK: the geometry of the edge boxes, which boxes are
-//! active, the guide line that follows the pointer or the keys, the conversion from local
-//! window coordinates to layout coordinates, the texts and the monitor matching.
+//! Logic of the alignment overlays, with no GTK: the geometry of the edge boxes, the side of the
+//! reference that each box stands for, the guide line that follows the pointer or the keys, the
+//! conversion from local window coordinates to layout coordinates, the texts and the monitor
+//! matching.
 //!
 //! The overlay widgets (`ui/overlay.rs`) only draw this model and forward the input to it.
 //! All sizes here are logical pixels of the overlay window, unless a name says `layout`.
@@ -29,7 +30,8 @@ pub const GRAB_DISTANCE: f64 = 14.0;
 pub const STEP: i32 = 1;
 pub const STEP_SHIFT: i32 = 10;
 
-/// One of the four edge boxes of the target overlay.
+/// One of the four edge boxes of the target overlay. The box is the edge of the target that will
+/// touch the reference.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Edge {
     Left,
@@ -47,6 +49,37 @@ impl Edge {
         match self {
             Self::Left | Self::Right => Axis::Y,
             Self::Top | Self::Bottom => Axis::X,
+        }
+    }
+
+    /// The side of the reference where the target ends up when this box is used: the bottom
+    /// edge of the target touches the reference, so the target is above it.
+    pub fn placement(self) -> Side {
+        match self {
+            Self::Bottom => Side::Above,
+            Self::Top => Side::Below,
+            Self::Right => Side::Left,
+            Self::Left => Side::Right,
+        }
+    }
+
+    /// The box for a side of the reference: the inverse of [`Edge::placement()`].
+    pub fn for_placement(side: Side) -> Self {
+        match side {
+            Side::Above => Self::Bottom,
+            Side::Below => Self::Top,
+            Side::Left => Self::Right,
+            Side::Right => Self::Left,
+        }
+    }
+
+    /// The next box, clockwise: left, top, right, bottom.
+    fn next(self) -> Self {
+        match self {
+            Self::Left => Self::Top,
+            Self::Top => Self::Right,
+            Self::Right => Self::Bottom,
+            Self::Bottom => Self::Left,
         }
     }
 }
@@ -76,16 +109,6 @@ pub fn edge_rect(edge: Edge, w: f64, h: f64) -> RectF {
     }
 }
 
-/// Is the box active for this relation of the target to the reference? Neighbors left or right
-/// of each other use the side boxes (the `y` axis changes), neighbors above or below use the
-/// top and bottom boxes. Without a relation all four are active.
-pub fn edge_active(side: Option<Side>, edge: Edge) -> bool {
-    match side {
-        None => true,
-        Some(side) => side.free_axis() == edge.axis(),
-    }
-}
-
 /// The box under a point, if any.
 pub fn edge_at(w: f64, h: f64, x: f64, y: f64) -> Option<Edge> {
     Edge::ALL.into_iter().find(|&e| {
@@ -94,48 +117,54 @@ pub fn edge_at(w: f64, h: f64, x: f64, y: f64) -> Option<Edge> {
     })
 }
 
-/// A guide line: the value is the local position on its axis. For `Y` the line is horizontal.
+/// A guide line: the value is the local position on its axis, and the edge is the box that the
+/// line belongs to. For a side box the line is horizontal (axis `Y`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Line {
-    pub axis: Axis,
+    pub edge: Edge,
     pub value: i32,
 }
 
-/// What one box looks like.
+impl Line {
+    pub fn axis(&self) -> Axis {
+        self.edge.axis()
+    }
+}
+
+/// What one box looks like. `selected` is the box that the guide line belongs to.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct BoxView {
     pub edge: Edge,
     pub rect: RectF,
-    pub active: bool,
+    pub selected: bool,
     pub hovered: bool,
 }
 
-/// State of the guide line on the target overlay.
+/// State of the guide line on the target overlay. All four boxes are always usable: the box
+/// that the line belongs to decides on which side of the reference the target goes.
 #[derive(Debug, Clone, PartialEq)]
 pub struct TargetGuide {
-    side: Option<Side>,
+    /// The box that keys start with when there is no line yet.
+    default_edge: Edge,
     width: i32,
     height: i32,
     line: Option<Line>,
-    /// The box that the line belongs to. The readout is drawn next to it.
-    anchor: Option<Edge>,
     hover: Option<Edge>,
 }
 
 impl TargetGuide {
-    pub fn new(side: Option<Side>) -> Self {
+    pub fn new(default_edge: Edge) -> Self {
         Self {
-            side,
+            default_edge,
             width: 0,
             height: 0,
             line: None,
-            anchor: None,
             hover: None,
         }
     }
 
-    pub fn side(&self) -> Option<Side> {
-        self.side
+    pub fn default_edge(&self) -> Edge {
+        self.default_edge
     }
 
     pub fn size(&self) -> (i32, i32) {
@@ -148,7 +177,7 @@ impl TargetGuide {
         self.height = height.max(0);
         if let Some(line) = self.line {
             self.line = Some(Line {
-                value: self.clamp(line.axis, line.value),
+                value: self.clamp(line.axis(), line.value),
                 ..line
             });
         }
@@ -162,30 +191,13 @@ impl TargetGuide {
         self.hover
     }
 
-    pub fn anchor(&self) -> Option<Edge> {
-        self.anchor
-    }
-
-    pub fn is_active(&self, edge: Edge) -> bool {
-        edge_active(self.side, edge)
-    }
-
-    /// The axes for which a line can exist.
-    pub fn axes(&self) -> impl Iterator<Item = Axis> + '_ {
-        [Axis::X, Axis::Y].into_iter().filter(|a| {
-            Edge::ALL
-                .iter()
-                .any(|&e| e.axis() == *a && self.is_active(e))
-        })
-    }
-
     pub fn boxes(&self) -> Vec<BoxView> {
         Edge::ALL
             .into_iter()
             .map(|edge| BoxView {
                 edge,
                 rect: edge_rect(edge, f64::from(self.width), f64::from(self.height)),
-                active: self.is_active(edge),
+                selected: self.line.is_some_and(|l| l.edge == edge),
                 hovered: self.hover == Some(edge),
             })
             .collect()
@@ -203,56 +215,68 @@ impl TargetGuide {
         value.clamp(0, (self.extent(axis) - 1).max(0))
     }
 
-    /// The pointer is at `(x, y)`. In an active box the line follows it; elsewhere the line stays
-    /// where it was. Returns true when something to draw changed.
+    /// The pointer is at `(x, y)`. In a box the line follows it and belongs to that box;
+    /// elsewhere the line and its box stay as they were. Returns true when something to draw
+    /// changed.
     pub fn pointer(&mut self, x: f64, y: f64) -> bool {
-        let before = (self.line, self.anchor, self.hover);
+        let before = (self.line, self.hover);
         let edge = edge_at(f64::from(self.width), f64::from(self.height), x, y);
         self.hover = edge;
-        if let Some(edge) = edge.filter(|&e| self.is_active(e)) {
+        if let Some(edge) = edge {
             let pos = match edge.axis() {
                 Axis::X => x,
                 Axis::Y => y,
             };
             self.line = Some(Line {
-                axis: edge.axis(),
+                edge,
                 value: self.clamp(edge.axis(), pos.round() as i32),
             });
-            self.anchor = Some(edge);
         }
-        before != (self.line, self.anchor, self.hover)
+        before != (self.line, self.hover)
     }
 
-    /// Move the line by `delta` pixels along `axis` (arrow keys, scroll). When there is no line
-    /// yet, one starts in the middle of the window, but only on an axis that is in use. A line
-    /// on the other axis is not touched. Returns true when something changed.
+    /// Move the line by `delta` pixels along `axis` (arrow keys, scroll). A line on the other
+    /// axis is not touched. When there is no line yet, one starts in the middle of the window:
+    /// in the default box when `axis` is its axis, else in the top box (`X`) or left box (`Y`).
+    /// Returns true when something changed.
     pub fn nudge(&mut self, axis: Axis, delta: i32) -> bool {
         match self.line {
-            Some(line) if line.axis != axis => false,
+            Some(line) if line.axis() != axis => false,
             Some(line) => {
                 let value = self.clamp(axis, line.value.saturating_add(delta));
-                self.line = Some(Line { axis, value });
+                self.line = Some(Line { value, ..line });
                 value != line.value
             }
             None => {
-                if !self.axes().any(|a| a == axis) {
-                    return false;
-                }
+                let edge = if self.default_edge.axis() == axis {
+                    self.default_edge
+                } else {
+                    match axis {
+                        Axis::X => Edge::Top,
+                        Axis::Y => Edge::Left,
+                    }
+                };
                 let value = self.clamp(axis, self.extent(axis) / 2 + delta);
-                self.line = Some(Line { axis, value });
-                self.anchor = Edge::ALL
-                    .into_iter()
-                    .find(|&e| e.axis() == axis && self.is_active(e));
+                self.line = Some(Line { edge, value });
                 true
             }
         }
+    }
+
+    /// Space: start a line in the default box, or go to the next box, clockwise. The new line is
+    /// in the middle of the window: the axis changes with every step, so the old value would
+    /// mean something else.
+    pub fn next_edge(&mut self) {
+        let edge = self.line.map_or(self.default_edge, |line| line.edge.next());
+        let value = self.clamp(edge.axis(), self.extent(edge.axis()) / 2);
+        self.line = Some(Line { edge, value });
     }
 
     /// The line as a rectangle across the window, snapped to device pixels.
     pub fn line_rect(&self, scale: f64, thickness: f64) -> Option<RectF> {
         let line = self.line?;
         Some(line_across(
-            line.axis,
+            line.axis(),
             f64::from(line.value),
             f64::from(self.width),
             f64::from(self.height),
@@ -265,7 +289,7 @@ impl TargetGuide {
     /// to the box of the line, on the inner side, close to the line.
     pub fn readout(&self, text_w: f64, text_h: f64) -> Option<(String, f64, f64)> {
         let line = self.line?;
-        let anchor = self.anchor?;
+        let anchor = line.edge;
         let (w, h) = (f64::from(self.width), f64::from(self.height));
         let value = f64::from(line.value);
         let gap = 16.0;
@@ -284,7 +308,7 @@ impl TargetGuide {
         };
         let x = x.clamp(0.0, (w - text_w).max(0.0));
         let y = y.clamp(0.0, (h - text_h).max(0.0));
-        Some((readout_text(line.axis, line.value), x, y))
+        Some((readout_text(line), x, y))
     }
 }
 
@@ -339,8 +363,6 @@ pub struct ReferenceGuide {
     layout_size: (i32, i32),
     /// Size of the window in local pixels.
     size: (i32, i32),
-    /// The relation of the target to the reference. It decides which axis is used.
-    side: Option<Side>,
     /// Moved positions: `[x, y]`. `None` is the center.
     custom: [Option<i32>; 2],
 }
@@ -353,11 +375,10 @@ fn slot(axis: Axis) -> usize {
 }
 
 impl ReferenceGuide {
-    pub fn new(layout_size: (i32, i32), side: Option<Side>) -> Self {
+    pub fn new(layout_size: (i32, i32)) -> Self {
         Self {
             layout_size,
             size: (0, 0),
-            side,
             custom: [None, None],
         }
     }
@@ -374,12 +395,6 @@ impl ReferenceGuide {
                 self.custom[slot(axis)] = Some(self.clamp(axis, value));
             }
         }
-    }
-
-    /// Does the line of this axis count for the target? With a known relation only the line
-    /// that the target moves along is used; the other one is only shown.
-    pub fn is_used(&self, axis: Axis) -> bool {
-        self.side.is_none_or(|side| side.free_axis() == axis)
     }
 
     /// Has the user moved this line?
@@ -421,12 +436,8 @@ impl ReferenceGuide {
         }
     }
 
-    /// Put a line at a local position (drag). Returns true when something changed. A line
-    /// that is not used for this relation does not move.
+    /// Put a line at a local position (drag). Returns true when something changed.
     pub fn set_local(&mut self, axis: Axis, value: f64) -> bool {
-        if !self.is_used(axis) {
-            return false;
-        }
         let value = self.clamp(axis, value.round() as i32);
         let before = self.custom[slot(axis)];
         self.custom[slot(axis)] = Some(value);
@@ -436,9 +447,6 @@ impl ReferenceGuide {
     /// Move a line by `delta` pixels (arrow keys, wheel). The first move starts at the
     /// current position, so a step from the center is exactly one step.
     pub fn nudge(&mut self, axis: Axis, delta: i32) -> bool {
-        if !self.is_used(axis) {
-            return false;
-        }
         let start = self.local(axis).round() as i32;
         let value = self.clamp(axis, start.saturating_add(delta));
         let before = self.custom[slot(axis)];
@@ -462,7 +470,7 @@ impl ReferenceGuide {
         ];
         candidates
             .into_iter()
-            .filter(|&(axis, d)| d <= GRAB_DISTANCE && self.is_used(axis))
+            .filter(|&(_, d)| d <= GRAB_DISTANCE)
             .min_by(|a, b| a.1.total_cmp(&b.1))
             .map(|(axis, _)| axis)
     }
@@ -589,32 +597,25 @@ pub fn target_title(name: &str) -> String {
     fill(gettext("Align · {name}"), &[("name", name)])
 }
 
-/// Hint of the reference overlay. The line that counts depends on the relation.
-pub fn reference_hint(side: Option<Side>) -> String {
-    match side.map(Side::free_axis) {
-        Some(Axis::Y) => gettext(
-            "Drag the line, or use ↑↓ (Shift 10 px), to the height that matters most · Home to reset · Tab to switch display · Esc to cancel",
-        ),
-        Some(Axis::X) => gettext(
-            "Drag the line, or use ←→ (Shift 10 px), to the position that matters most · Home to reset · Tab to switch display · Esc to cancel",
-        ),
-        None => gettext(
-            "Drag a line, or use the arrow keys (Shift 10 px), to the place that matters most · Home to reset · Tab to switch display · Esc to cancel",
-        ),
-    }
+pub fn reference_hint() -> String {
+    gettext(
+        "Drag a line, or use the arrow keys (Shift 10 px), to the place that matters most · Home to reset · Tab to switch display · Esc to cancel",
+    )
 }
 
-pub fn target_hint(side: Option<Side>) -> String {
-    match side.map(Side::free_axis) {
-        Some(Axis::Y) => gettext(
-            "Hover a side box · ↑↓ 1 px (Shift 10 px) · Click or Enter to apply · Tab to switch display · Esc to cancel",
-        ),
-        Some(Axis::X) => gettext(
-            "Hover the top or bottom box · ←→ 1 px (Shift 10 px) · Click or Enter to apply · Tab to switch display · Esc to cancel",
-        ),
-        None => gettext(
-            "Hover a box · Arrow keys 1 px (Shift 10 px) · Click or Enter to apply · Tab to switch display · Esc to cancel",
-        ),
+pub fn target_hint() -> String {
+    gettext(
+        "Hover a box to choose the side · Arrow keys 1 px (Shift 10 px) · Space for the next box · Click or Enter to apply · Tab to switch display · Esc to cancel",
+    )
+}
+
+/// Where the target goes, as the text of a box and of the readout.
+pub fn placement_text(side: Side) -> String {
+    match side {
+        Side::Right => gettext("Right of the reference"),
+        Side::Left => gettext("Left of the reference"),
+        Side::Above => gettext("Above the reference"),
+        Side::Below => gettext("Below the reference"),
     }
 }
 
@@ -637,15 +638,17 @@ pub fn target_description(name: &str) -> String {
     )
 }
 
-/// Accessible text of the state of the target line, for example `Guide line at y = 412 px`.
+/// Accessible text of the state of the target line, for example `Guide line at y = 412 px.
+/// Right of the reference. Press Enter to apply.`
 pub fn line_state_text(line: Option<Line>) -> String {
     match line {
         None => gettext("No guide line yet. Use the arrow keys to start one."),
         Some(line) => fill(
-            gettext("Guide line at {axis} = {value} px. Press Enter to apply."),
+            gettext("Guide line at {axis} = {value} px. {placement}. Press Enter to apply."),
             &[
-                ("axis", axis_name(line.axis)),
+                ("axis", axis_name(line.axis())),
                 ("value", &line.value.to_string()),
+                ("placement", &placement_text(line.edge.placement())),
             ],
         ),
     }
@@ -674,15 +677,15 @@ pub fn reference_readout_text(axis: Axis, value: i32) -> String {
     )
 }
 
-pub fn inactive_box_text() -> String {
-    gettext("Not used for this layout")
-}
-
-/// The readout near the line, for example `y = 412 px · Click to apply`.
-pub fn readout_text(axis: Axis, value: i32) -> String {
+/// The readout near the line, for example `y = 412 px · Right of the reference`.
+pub fn readout_text(line: Line) -> String {
     fill(
-        gettext("{axis} = {value} px · Click to apply"),
-        &[("axis", axis_name(axis)), ("value", &value.to_string())],
+        gettext("{axis} = {value} px · {placement}"),
+        &[
+            ("axis", axis_name(line.axis())),
+            ("value", &line.value.to_string()),
+            ("placement", &placement_text(line.edge.placement())),
+        ],
     )
 }
 
@@ -694,8 +697,8 @@ mod tests {
         Rect { x, y, w, h }
     }
 
-    fn guide(side: Option<Side>) -> TargetGuide {
-        let mut g = TargetGuide::new(side);
+    fn guide(default_edge: Edge) -> TargetGuide {
+        let mut g = TargetGuide::new(default_edge);
         g.set_size(1000, 500);
         g
     }
@@ -726,69 +729,87 @@ mod tests {
     }
 
     #[test]
-    fn active_boxes_per_relation() {
-        let active = |side| Edge::ALL.map(|e| edge_active(side, e));
-        // Order: left, right, top, bottom.
-        assert_eq!(active(Some(Side::Left)), [true, true, false, false]);
-        assert_eq!(active(Some(Side::Right)), [true, true, false, false]);
-        assert_eq!(active(Some(Side::Above)), [false, false, true, true]);
-        assert_eq!(active(Some(Side::Below)), [false, false, true, true]);
-        assert_eq!(active(None), [true; 4]);
+    fn placement_mapping_both_ways() {
+        // The edge of the target that touches the reference.
+        assert_eq!(Edge::Bottom.placement(), Side::Above);
+        assert_eq!(Edge::Top.placement(), Side::Below);
+        assert_eq!(Edge::Right.placement(), Side::Left);
+        assert_eq!(Edge::Left.placement(), Side::Right);
+        for edge in Edge::ALL {
+            assert_eq!(Edge::for_placement(edge.placement()), edge);
+        }
+        for side in [Side::Left, Side::Right, Side::Above, Side::Below] {
+            assert_eq!(Edge::for_placement(side).placement(), side);
+        }
     }
 
     #[test]
-    fn line_follows_pointer_in_active_box_only() {
-        let mut g = guide(Some(Side::Right));
+    fn line_follows_pointer_in_every_box() {
+        let mut g = guide(Edge::Left);
         assert!(g.pointer(20.0, 200.4));
         assert_eq!(
             g.line(),
             Some(Line {
-                axis: Axis::Y,
+                edge: Edge::Left,
                 value: 200
             })
         );
-        assert_eq!(g.anchor(), Some(Edge::Left));
-        // Leaving the box keeps the line.
+        assert_eq!(g.line().unwrap().axis(), Axis::Y);
+        // Leaving the box keeps the line and its box.
         assert!(g.pointer(500.0, 300.0));
         assert_eq!(g.line().unwrap().value, 200);
         assert_eq!(g.hover(), None);
-        // An inactive box does not move it.
+        // The top box takes the line, now vertical.
         g.pointer(500.0, 10.0);
         assert_eq!(g.hover(), Some(Edge::Top));
-        assert_eq!(g.line().unwrap().value, 200);
-        // The right box moves it again; the readout moves to that box.
+        assert_eq!(
+            g.line(),
+            Some(Line {
+                edge: Edge::Top,
+                value: 500
+            })
+        );
+        // The right box moves it again.
         g.pointer(990.0, 123.6);
-        assert_eq!(g.line().unwrap().value, 124);
-        assert_eq!(g.anchor(), Some(Edge::Right));
+        assert_eq!(
+            g.line(),
+            Some(Line {
+                edge: Edge::Right,
+                value: 124
+            })
+        );
+        g.pointer(500.0, 495.0);
+        assert_eq!(g.line().unwrap().edge, Edge::Bottom);
     }
 
     #[test]
     fn enter_without_motion_works_like_motion() {
         // `enter` and `motion` call the same method; an unchanged pointer reports no change.
-        let mut g = guide(Some(Side::Left));
+        let mut g = guide(Edge::Left);
         assert!(g.pointer(30.0, 100.0));
         assert!(!g.pointer(30.0, 100.0));
     }
 
     #[test]
     fn vertical_line_in_top_box() {
-        let mut g = guide(Some(Side::Below));
+        let mut g = guide(Edge::Top);
         g.pointer(400.0, 10.0);
         assert_eq!(
             g.line(),
             Some(Line {
-                axis: Axis::X,
+                edge: Edge::Top,
                 value: 400
             })
         );
-        // A side box is inactive for this relation.
+        // A side box moves the line there.
         g.pointer(10.0, 250.0);
-        assert_eq!(g.line().unwrap().value, 400);
+        assert_eq!(g.line().unwrap().edge, Edge::Left);
+        assert_eq!(g.line().unwrap().value, 250);
     }
 
     #[test]
     fn nudge_moves_and_clamps() {
-        let mut g = guide(Some(Side::Left));
+        let mut g = guide(Edge::Left);
         g.pointer(10.0, 100.0);
         assert!(g.nudge(Axis::Y, 1));
         assert_eq!(g.line().unwrap().value, 101);
@@ -806,28 +827,67 @@ mod tests {
     }
 
     #[test]
-    fn keys_start_a_line_in_the_middle_on_a_used_axis() {
-        let mut g = guide(Some(Side::Right));
-        assert!(!g.nudge(Axis::X, 1), "x is not used for a side relation");
-        assert_eq!(g.line(), None);
+    fn keys_start_a_line_in_the_middle_of_the_window() {
+        // On the axis of the default box the line starts there.
+        let mut g = guide(Edge::Right);
         assert!(g.nudge(Axis::Y, 1));
-        assert_eq!(g.line().unwrap().value, 251);
-        assert_eq!(g.anchor(), Some(Edge::Left));
-
-        let mut g = guide(Some(Side::Above));
+        assert_eq!(
+            g.line(),
+            Some(Line {
+                edge: Edge::Right,
+                value: 251
+            })
+        );
+        // On the other axis it starts in the top box (x) or the left box (y).
+        let mut g = guide(Edge::Right);
         assert!(g.nudge(Axis::X, -1));
-        assert_eq!(g.line().unwrap().value, 499);
-        assert_eq!(g.anchor(), Some(Edge::Top));
-
-        // No relation: both axes work; the first one decides.
-        let mut g = guide(None);
+        assert_eq!(
+            g.line(),
+            Some(Line {
+                edge: Edge::Top,
+                value: 499
+            })
+        );
+        let mut g = guide(Edge::Bottom);
+        assert!(g.nudge(Axis::Y, 0));
+        assert_eq!(g.line().unwrap().edge, Edge::Left);
+        let mut g = guide(Edge::Bottom);
         assert!(g.nudge(Axis::X, 0));
+        assert_eq!(g.line().unwrap().edge, Edge::Bottom);
+        // With a line, the other axis does nothing.
         assert!(!g.nudge(Axis::Y, 1));
+        assert_eq!(g.line().unwrap().edge, Edge::Bottom);
+    }
+
+    #[test]
+    fn next_edge_goes_clockwise_with_the_line_in_the_middle() {
+        let mut g = guide(Edge::Bottom);
+        // No line: it starts in the default box.
+        g.next_edge();
+        assert_eq!(
+            g.line(),
+            Some(Line {
+                edge: Edge::Bottom,
+                value: 500
+            })
+        );
+        // Left -> Top -> Right -> Bottom -> Left.
+        let expected = [
+            (Edge::Left, 250),
+            (Edge::Top, 500),
+            (Edge::Right, 250),
+            (Edge::Bottom, 500),
+        ];
+        for (edge, value) in expected {
+            g.nudge(g.line().unwrap().axis(), 7);
+            g.next_edge();
+            assert_eq!(g.line(), Some(Line { edge, value }));
+        }
     }
 
     #[test]
     fn resize_keeps_the_line_inside() {
-        let mut g = guide(Some(Side::Left));
+        let mut g = guide(Edge::Left);
         g.pointer(10.0, 390.0);
         g.set_size(1000, 300);
         assert_eq!(g.line().unwrap().value, 299);
@@ -874,12 +934,12 @@ mod tests {
 
     #[test]
     fn line_rect_spans_the_window() {
-        let mut g = guide(Some(Side::Left));
+        let mut g = guide(Edge::Left);
         assert_eq!(g.line_rect(1.0, 2.0), None);
         g.pointer(10.0, 200.0);
         let h = g.line_rect(1.0, 2.0).unwrap();
         assert_eq!((h.x, h.y, h.w, h.h), (0.0, 199.0, 1000.0, 2.0));
-        let mut g = guide(Some(Side::Above));
+        let mut g = guide(Edge::Top);
         g.pointer(300.0, 10.0);
         let v = g.line_rect(1.0, 2.0).unwrap();
         assert_eq!((v.x, v.y, v.w, v.h), (299.0, 0.0, 2.0, 500.0));
@@ -908,10 +968,10 @@ mod tests {
 
     #[test]
     fn readout_is_next_to_the_box_and_on_screen() {
-        let mut g = guide(Some(Side::Right));
+        let mut g = guide(Edge::Left);
         g.pointer(10.0, 250.0);
         let (text, x, y) = g.readout(100.0, 20.0).unwrap();
-        assert_eq!(text, "y = 250 px · Click to apply");
+        assert_eq!(text, "y = 250 px · Right of the reference");
         assert_eq!(x, 60.0 + 16.0);
         assert!(y < 250.0);
         // Close to the top: below the line.
@@ -920,24 +980,26 @@ mod tests {
         assert!((5.0..=480.0).contains(&y));
         // Right box: the text ends before the box.
         g.pointer(990.0, 250.0);
-        let (_, x, _) = g.readout(100.0, 20.0).unwrap();
+        let (text, x, _) = g.readout(100.0, 20.0).unwrap();
+        assert_eq!(text, "y = 250 px · Left of the reference");
         assert_eq!(x, 940.0 - 16.0 - 100.0);
         // No line, no readout.
-        assert_eq!(guide(None).readout(1.0, 1.0), None);
+        assert_eq!(guide(Edge::Left).readout(1.0, 1.0), None);
     }
 
     #[test]
     fn readout_for_a_vertical_line() {
-        let mut g = guide(Some(Side::Below));
+        let mut g = guide(Edge::Top);
         g.pointer(700.0, 10.0);
         let (text, x, y) = g.readout(100.0, 20.0).unwrap();
-        assert_eq!(text, "x = 700 px · Click to apply");
+        assert_eq!(text, "x = 700 px · Below the reference");
         assert_eq!((x, y), (708.0, 40.0 + 16.0));
         g.pointer(990.0, 10.0);
         // 990 is outside the top box (250..750), so the line stays at 700.
         assert_eq!(g.line().unwrap().value, 700);
         g.pointer(500.0, 495.0);
-        let (_, _, y) = g.readout(100.0, 20.0).unwrap();
+        let (text, _, y) = g.readout(100.0, 20.0).unwrap();
+        assert_eq!(text, "x = 500 px · Above the reference");
         assert_eq!(y, 460.0 - 16.0 - 20.0);
     }
 
@@ -988,20 +1050,20 @@ mod tests {
     fn texts_are_filled() {
         assert_eq!(reference_title("Built-in"), "Reference · Built-in");
         assert_eq!(target_title("DELL"), "Align · DELL");
-        assert!(reference_hint(Some(Side::Left)).contains("↑↓"));
-        assert!(reference_hint(Some(Side::Above)).contains("←→"));
-        assert!(reference_hint(None).contains("arrow keys"));
-        assert!(reference_hint(None).contains("Esc to cancel"));
-        assert!(target_hint(Some(Side::Left)).starts_with("Hover a side box"));
-        assert!(target_hint(Some(Side::Below)).contains("←→"));
-        assert!(target_hint(None).contains("Arrow keys"));
-        assert_eq!(inactive_box_text(), "Not used for this layout");
+        assert!(reference_hint().contains("arrow keys"));
+        assert!(reference_hint().contains("Esc to cancel"));
+        assert!(target_hint().starts_with("Hover a box to choose the side"));
+        assert!(target_hint().contains("Space for the next box"));
+        assert_eq!(placement_text(Side::Right), "Right of the reference");
+        assert_eq!(placement_text(Side::Left), "Left of the reference");
+        assert_eq!(placement_text(Side::Above), "Above the reference");
+        assert_eq!(placement_text(Side::Below), "Below the reference");
     }
 
     #[test]
     fn high_contrast_lines_are_thicker() {
         assert!(line_thickness(true) > line_thickness(false));
-        let mut g = guide(Some(Side::Left));
+        let mut g = guide(Edge::Left);
         g.pointer(10.0, 200.0);
         let thin = g.line_rect(1.0, line_thickness(false)).unwrap();
         let thick = g.line_rect(1.0, line_thickness(true)).unwrap();
@@ -1010,16 +1072,16 @@ mod tests {
         assert_eq!(thin.y + thin.h / 2.0, thick.y + thick.h / 2.0);
     }
 
-    fn reference(side: Option<Side>) -> ReferenceGuide {
+    fn reference() -> ReferenceGuide {
         // Layout 1536 x 960 (a 1920 x 1200 display at 1.25) shown in a 1536 x 960 window.
-        let mut g = ReferenceGuide::new((1536, 960), side);
+        let mut g = ReferenceGuide::new((1536, 960));
         g.set_size(1536, 960);
         g
     }
 
     #[test]
     fn reference_defaults_to_the_center() {
-        let g = reference(None);
+        let g = reference();
         assert_eq!((g.local(Axis::X), g.local(Axis::Y)), (768.0, 480.0));
         assert_eq!(
             (g.reference_pos(Axis::X), g.reference_pos(Axis::Y)),
@@ -1031,7 +1093,7 @@ mod tests {
 
     #[test]
     fn reference_line_moves_and_gives_a_layout_position() {
-        let mut g = reference(Some(Side::Right));
+        let mut g = reference();
         assert!(g.set_local(Axis::Y, 612.4));
         assert_eq!(g.local(Axis::Y), 612.0);
         assert_eq!(g.reference_pos(Axis::Y), 612);
@@ -1039,7 +1101,7 @@ mod tests {
         // The same value is no change.
         assert!(!g.set_local(Axis::Y, 612.0));
         // The first key step starts at the center: one step, not a jump.
-        let mut g = reference(Some(Side::Right));
+        let mut g = reference();
         assert!(g.nudge(Axis::Y, 1));
         assert_eq!(g.reference_pos(Axis::Y), 481);
         assert!(g.nudge(Axis::Y, -10));
@@ -1055,7 +1117,7 @@ mod tests {
     #[test]
     fn reference_position_is_converted_in_physical_layout_mode() {
         // Layout in device pixels (1200 high), window in logical pixels (960).
-        let mut g = ReferenceGuide::new((1920, 1200), None);
+        let mut g = ReferenceGuide::new((1920, 1200));
         g.set_size(1536, 960);
         assert_eq!(g.local(Axis::Y), 480.0);
         assert_eq!(g.reference_pos(Axis::Y), 600);
@@ -1064,21 +1126,16 @@ mod tests {
     }
 
     #[test]
-    fn only_the_used_axis_moves_for_a_known_relation() {
-        let mut g = reference(Some(Side::Left));
-        assert!(g.is_used(Axis::Y) && !g.is_used(Axis::X));
-        assert!(!g.set_local(Axis::X, 100.0));
-        assert!(!g.nudge(Axis::X, 5));
-        assert!(!g.is_custom(Axis::X));
-        let g = reference(Some(Side::Below));
-        assert!(g.is_used(Axis::X) && !g.is_used(Axis::Y));
-        let g = reference(None);
-        assert!(g.is_used(Axis::X) && g.is_used(Axis::Y));
+    fn both_reference_lines_move() {
+        let mut g = reference();
+        assert!(g.set_local(Axis::X, 100.0));
+        assert!(g.nudge(Axis::Y, 5));
+        assert!(g.is_custom(Axis::X) && g.is_custom(Axis::Y));
     }
 
     #[test]
     fn reference_reset_and_resize() {
-        let mut g = reference(None);
+        let mut g = reference();
         g.set_local(Axis::Y, 900.0);
         g.set_local(Axis::X, 50.0);
         g.set_size(1536, 500);
@@ -1092,7 +1149,7 @@ mod tests {
 
     #[test]
     fn reference_lines_are_grabbed_near_the_pointer() {
-        let mut g = reference(None);
+        let g = reference();
         // Lines at x = 768 and y = 480.
         assert_eq!(g.hit_line(100.0, 485.0), Some(Axis::Y));
         assert_eq!(g.hit_line(770.0, 100.0), Some(Axis::X));
@@ -1101,15 +1158,11 @@ mod tests {
         // At the crossing the nearer line wins.
         assert_eq!(g.hit_line(770.0, 490.0), Some(Axis::X));
         assert_eq!(g.hit_line(760.0, 482.0), Some(Axis::Y));
-        // An unused line cannot be grabbed.
-        g = reference(Some(Side::Right));
-        assert_eq!(g.hit_line(770.0, 100.0), None);
-        assert_eq!(g.hit_line(100.0, 480.0), Some(Axis::Y));
     }
 
     #[test]
     fn reference_readout_shows_only_a_moved_line() {
-        let mut g = reference(None);
+        let mut g = reference();
         g.set_local(Axis::Y, 300.0);
         let (text, x, y) = g.readout(Axis::Y, 120.0, 24.0).unwrap();
         assert_eq!(text, "y = 300 px · Home to reset");
@@ -1143,10 +1196,10 @@ mod tests {
         assert!(target_description("Built-in").contains("Built-in"));
         assert_eq!(
             line_state_text(Some(Line {
-                axis: Axis::Y,
+                edge: Edge::Left,
                 value: 412
             })),
-            "Guide line at y = 412 px. Press Enter to apply."
+            "Guide line at y = 412 px. Right of the reference. Press Enter to apply."
         );
         assert!(line_state_text(None).starts_with("No guide line"));
         assert_eq!(
@@ -1157,15 +1210,27 @@ mod tests {
 
     #[test]
     fn boxes_report_state() {
-        let mut g = guide(Some(Side::Left));
+        let mut g = guide(Edge::Left);
+        let selected = |g: &TargetGuide| {
+            g.boxes()
+                .into_iter()
+                .filter(|b| b.selected)
+                .map(|b| b.edge)
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(g.boxes().len(), 4);
+        assert!(selected(&g).is_empty());
         g.pointer(10.0, 250.0);
         let boxes = g.boxes();
-        assert_eq!(boxes.len(), 4);
         let left = boxes.iter().find(|b| b.edge == Edge::Left).unwrap();
-        assert!(left.active && left.hovered);
+        assert!(left.selected && left.hovered);
         let top = boxes.iter().find(|b| b.edge == Edge::Top).unwrap();
-        assert!(!top.active && !top.hovered);
-        assert_eq!(g.axes().collect::<Vec<_>>(), [Axis::Y]);
-        assert_eq!(guide(None).axes().collect::<Vec<_>>(), [Axis::X, Axis::Y]);
+        assert!(!top.selected && !top.hovered);
+        // Away from the boxes, the box of the line stays selected.
+        g.pointer(500.0, 250.0);
+        assert_eq!(selected(&g), [Edge::Left]);
+        assert!(g.boxes().iter().all(|b| !b.hovered));
+        g.next_edge();
+        assert_eq!(selected(&g), [Edge::Top]);
     }
 }
